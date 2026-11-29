@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="600" viewBox="0 0 1600 600" role="img" aria-label="20,000 行基准：实测耗时与阈值">
+  <rect x="0.5" y="0.5" width="1599" height="599" rx="12" fill="#1e1e1e" stroke="#383838"/>
+  <g font-family="Noto Sans CJK SC, Noto Sans CJK JP, 'Noto Sans', sans-serif">
+    <text x="250" y="100" fill="#8a8a8a" font-size="19" text-anchor="end">log scale</text>
+    <g fill="#d8d8d8" font-size="22" text-anchor="end">
+      <text x="285" y="194">导入</text>
+      <text x="285" y="264">诊断</text>
+      <text x="285" y="334">报告</text>
+      <text x="285" y="404">PDF</text>
+    </g>
+    <g stroke="#444" stroke-width="1">
+      <line x1="360" y1="120" x2="360" y2="455"/>
+      <line x1="629" y1="120" x2="629" y2="455"/>
+      <line x1="898" y1="120" x2="898" y2="455"/>
+      <line x1="1130" y1="120" x2="1130" y2="455"/>
+      <line x1="1314" y1="120" x2="1314" y2="455"/>
+      <line x1="1430" y1="120" x2="1430" y2="455"/>
+    </g>
+    <g fill="#8a8a8a" font-size="18" text-anchor="middle">
+      <text x="360" y="490">200ms</text>
+      <text x="629" y="490">1s</text>
+      <text x="898" y="490">5s</text>
+      <text x="1130" y="490">20s</text>
+      <text x="1314" y="490">60s</text>
+      <text x="1430" y="490">2m</text>
+    </g>
+    <g stroke="#666" stroke-width="2">
+      <line x1="696" y1="187" x2="1130" y2="187"/>
+      <line x1="476" y1="257" x2="1014" y2="257"/>
+      <line x1="574" y1="327" x2="1014" y2="327"/>
+      <line x1="993" y1="397" x2="1382" y2="397"/>
+    </g>
+    <g fill="#4da3ff">
+      <circle cx="696" cy="187" r="7"/>
+      <circle cx="476" cy="257" r="7"/>
+      <circle cx="574" cy="327" r="7"/>
+      <circle cx="993" cy="397" r="7"/>
+    </g>
+    <g fill="#e6d5a7">
+      <circle cx="1130" cy="187" r="7"/>
+      <circle cx="1014" cy="257" r="7"/>
+      <circle cx="1014" cy="327" r="7"/>
+      <circle cx="1382" cy="397" r="7"/>
+    </g>
+    <g fill="#d8d8d8" font-size="18" text-anchor="middle">
+      <text x="696" y="167">1.49 s</text>
+      <text x="476" y="237">0.40 s</text>
+      <text x="574" y="307">0.72 s</text>
+      <text x="993" y="377">8.82 s</text>
+    </g>
+    <g fill="#c9bb91" font-size="18" text-anchor="middle">
+      <text x="1130" y="167">20 s</text>
+      <text x="1014" y="237">10 s</text>
+      <text x="1014" y="307">10 s</text>
+      <text x="1382" y="377">90 s</text>
+    </g>
+    <g>
+      <circle cx="1250" cy="90" r="6" fill="#4da3ff"/>
+      <text x="1264" y="97" fill="#bdbdbd" font-size="18">实测</text>
+      <circle cx="1360" cy="90" r="6" fill="#e6d5a7"/>
+      <text x="1374" y="97" fill="#bdbdbd" font-size="18">阈值</text>
+    </g>
+  </g>
+</svg>
