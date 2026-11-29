@@ -72,6 +72,8 @@ test('Google Forms single 1-5 scale is low confidence and suggests scale', () =>
   assert.equal(happy.type, 'single');
   assert.equal(happy.schema?.confidence, 'low');
   assert.equal(happy.schema?.suggested, 'scale');
+  const comments = ds.questions.find((q) => q.rawTitle.includes('comments'));
+  assert.equal(comments?.type, 'open');
   assert.equal(ds.questions.some((q) => q.rawTitle.includes('Thanks for taking part! (2)')), false);
 });
 

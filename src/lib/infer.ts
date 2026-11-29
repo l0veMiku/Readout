@@ -12,7 +12,7 @@ const OPEN_HINT = /建议|原因|为何|为什么|什么问题|问题是什么|�
 const STRONG_OPEN = /建议|原因|为何|为什么|什么问题|问题是什么|什么建议|期待|期望|看法|意见|想法|评价|说明|描述|谈谈|留言|补充|理由|感受|吐槽|访谈|想一想|写一写|请说明|简述|简要|怎么|如何/;
 
 // 题干像开放题、但值可能很短（例如一句建议只有几个字）。不能只靠 distinct > 20 判断。
-const OPEN_INTENT = /建议|意见|改进|原因|为何|为什么|期望|期待|看法|意见|想法|描述|说明|补充|其他.*注明|感受|吐槽|什么|哪些|如何|怎么/;
+const OPEN_INTENT = /建议|意见|改进|原因|为何|为什么|期望|期待|看法|意见|想法|描述|说明|补充|其他.*注明|感受|吐槽|什么|哪些|如何|怎么|comment|comments|feedback|suggest|additional|anything else|please describe|please explain/i;
 // 常见的名义型单选，避免被 OPEN_INTENT 里的「什么/哪些」带到开放题。
 const NOMINAL_HINT = /性别|年级|学历|城市|地区|专业|职业|部门|渠道|类型|是否|有没有|哪一|哪个|哪款|哪种|品牌|平台|来源|身份|婚姻|户口|民族|\b(?:grade|year|class|gender|sex|city|region|major|job|department|channel|type|brand|platform|source|level)\b/i;
 
