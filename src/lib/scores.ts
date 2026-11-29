@@ -1,5 +1,6 @@
 import type { Dataset, Question, QuestionGroup, ScoreForm, ScoreMissing } from '../types.ts';
 import { scaleConsistent, scaleRange, scaleScore } from './reliability.ts';
+import { likertRanks } from './infer.ts';
 
 export const SCORE_MISSING_LABELS: Record<ScoreMissing, string> = {
   complete: '全部子项都作答',
@@ -89,7 +90,8 @@ export function scoreStates(dataset: Dataset, rows: Record<string, string>[]): S
   return dataset.groups.flatMap((group) => {
     const members = dataset.questions.filter((q) => q.groupId === group.id && q.included && q.type === 'scale');
     if (members.length < 2) return [];
-    const columns = members.map((q) => rows.map((r) => scaleScore(r[q.id])));
+    const rankMaps = members.map((q) => likertRanks(rows.map((r) => r[q.id])));
+    const columns = members.map((q, j) => rows.map((r) => scaleScore(r[q.id], rankMaps[j])));
     const range = scaleRange(columns);
     const blocker = !range ? '这些题没有有效回答' : !scaleConsistent(columns) ? '各题取值范围不一致（如 1–5 分与 0–10 分混在一起）' : null;
     const missing = dataset.scores?.[group.id] ?? null;

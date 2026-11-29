@@ -187,6 +187,17 @@ export function ComparisonBody({ comparison, inReport, pro = PRO_MODE_OFF }: { c
                   )),
                 )}
               </tbody>
+              {comparison.omitted && (
+                <tfoot>
+                  <tr className="cmp-omitted">
+                    <td colSpan={2}>其他未纳入组</td>
+                    <td>{comparison.omitted.n}</td>
+                    <td>—</td>
+                    <td>—</td>
+                    <td>—</td>
+                  </tr>
+                </tfoot>
+              )}
             </table>
           </div>
           {multi && testRows.length > 0 && (

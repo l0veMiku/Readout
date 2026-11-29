@@ -2,7 +2,7 @@ import { Suspense, lazy, useMemo } from 'react';
 import type { Dataset, ProModeOptions, Question } from '../types.ts';
 import type { CardItem } from '../lib/groups.ts';
 import type { Correlation } from '../lib/correlation.ts';
-import { corrValue } from '../lib/correlation.ts';
+import { corrValues } from '../lib/correlation.ts';
 import type { Diagnostics, IssueLevel } from '../lib/diagnostics.ts';
 import { LEVEL_LABELS, fiveNumbers, kmoBand } from '../lib/diagnostics.ts';
 import { formatCI, formatNumber, formatP, formatPct } from '../lib/text.ts';
@@ -34,7 +34,7 @@ function Jump({ index, onJump }: { index: number; onJump: (i: number) => void })
 }
 
 function boxValues(q: Question, rows: Record<string, string>[]) {
-  return rows.map((r) => corrValue(q, r[q.id])).filter((v): v is number => v !== null);
+  return corrValues(q, rows).filter((v): v is number => v !== null);
 }
 
 export function DiagnosticsPage({ dataset, items, rows, diagnostics, corr, pro, valid, onJump, onOpenPro, onGoCorrelation }: DiagnosticsPageProps) {

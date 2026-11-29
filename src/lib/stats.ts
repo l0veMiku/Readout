@@ -1,5 +1,5 @@
 import type { Dataset, Question } from '../types.ts';
-import { likertScore, numericValues, splitMultiDetailed } from './infer.ts';
+import { likertOrder, likertRanks, likertScore, numericValues, splitMultiDetailed } from './infer.ts';
 import { distributionShape } from './describe.ts';
 import type { Shape } from './describe.ts';
 import { bootstrapIntervals, meanInterval, wilsonInterval } from './intervals.ts';
@@ -206,10 +206,11 @@ export function computeStat(q: Question, rows: Record<string, string>[], opts: {
     const nums = numericValues(valid);
     const numeric = nums.length === valid.length;
     if (!numeric) {
-      const scores = valid.map((v) => likertScore(v));
+      const ranks = likertRanks(valid);
+      const scores = valid.map((v) => ranks?.get(v.trim()) ?? likertScore(v));
       if (scores.every((s): s is number => s !== null)) {
         const xs = scores as number[];
-        const labels = [...new Set(valid)].sort((a, b) => (likertScore(a) ?? 0) - (likertScore(b) ?? 0));
+        const labels = [...new Set(valid)].sort((a, b) => (likertOrder(a) ?? 0) - (likertOrder(b) ?? 0));
         const levels = labels.map((label) => {
           const count = valid.filter((v) => v === label).length;
           return { name: label, count, pct: count / valid.length, ci: wilsonInterval(count, valid.length) };

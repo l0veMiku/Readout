@@ -201,6 +201,15 @@ test('when every interval covers 0 the conclusion says no clear difference and s
   assert.match(r.rows.find((x) => x.name === '是')!.sentence, /^「是」：女 没有看到明确差别（高 10\.0 个百分点，95% 区间 -[\d.]+ 至 [\d.]+）。$/);
 });
 
+test('truncated comparison reports the rows left outside the table', () => {
+  const rows = Array.from({ length: 14 }, (_, i) => ({ g: `组${i + 1}`, c: '是' }));
+  const r = compareQuestions(mk('g', 'single'), mk('c', 'single'), rows)!;
+  assert.equal(r.groups.length, 12);
+  assert.equal(r.n, 14);
+  assert.deepEqual(r.omitted, { groups: 2, n: 2 });
+  assert.deepEqual(r.rows.map((row) => row.name), ['是']);
+});
+
 test('more than two groups compare each group with the first one', () => {
   const rows = [
     ...Array.from({ length: 6 }, () => ({ g: '大一', c: '是' })),

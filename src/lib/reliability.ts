@@ -1,5 +1,5 @@
 import type { Question } from '../types.ts';
-import { likertScore, numericValues } from './infer.ts';
+import { likertRanks, likertScore, numericValues } from './infer.ts';
 import { isAnswer } from './text.ts';
 
 export interface ReliabilityItem {
@@ -25,12 +25,12 @@ export interface Reliability {
 }
 
 // 量表题的一个作答：数字直接用，文本档位按 1–5 计，其余算缺失。
-export function scaleScore(raw: string | undefined): number | null {
+export function scaleScore(raw: string | undefined, ranks?: Map<string, number> | null): number | null {
   if (!isAnswer(raw)) return null;
   const text = (raw ?? '').trim();
   const n = numericValues([text])[0];
   if (n !== undefined) return n;
-  return likertScore(text);
+  return ranks?.get(text) ?? likertScore(text);
 }
 
 export function scaleRange(columns: (number | null)[][]): { min: number; max: number } | null {
@@ -106,7 +106,8 @@ export function scaleConsistent(columns: (number | null)[][]): boolean {
 export function reliability(items: Question[], rows: Record<string, string>[]): Reliability | null {
   const scale = items.filter((q) => q.type === 'scale');
   if (scale.length < 2) return null;
-  const columns = scale.map((q) => rows.map((r) => scaleScore(r[q.id])));
+  const rankMaps = scale.map((q) => likertRanks(rows.map((r) => r[q.id])));
+  const columns = scale.map((q, j) => rows.map((r) => scaleScore(r[q.id], rankMaps[j])));
   const range = scaleRange(columns);
   // 反向题按题组的翻转范围折回去；没有范围时全部缺失，什么都算不了。
   const flipped = columns.map((col, j) => {

@@ -1,7 +1,7 @@
 import type { Question } from '../types.ts';
 import { bootstrapIntervals, chisqCDF, logGamma, meanInterval, tCDF, tQuantile, wilsonInterval } from './intervals.ts';
 import type { Interval } from './intervals.ts';
-import { likertScore, numericValues, splitMulti } from './infer.ts';
+import { likertRanks, likertScore, numericValues, splitMulti } from './infer.ts';
 import { cramersV } from './effects.ts';
 import { mean, median, sampleSD } from './stats.ts';
 import { formatNumber, formatP, formatRange, isAnswer } from './text.ts';
@@ -228,8 +228,9 @@ export interface Comparison {
   multi: boolean;
   n: number;
   groups: CompareGroup[];
-  // 分组题类别过多时只比较人数最多的 8 组；这里是未纳入的组数。
+  // 分组题类别过多时只比较人数最多的 12 组；这里是未纳入的组数。
   omittedGroups?: number;
+  omitted?: { groups: number; n: number };
   rows: CompareRow[];
   test: TestResult | null;
   sentence: string;
@@ -294,13 +295,14 @@ export function compareQuestions(group: Question, compare: Question, rows: Recor
     .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'zh'))
     .map(([name, n]) => ({ name, n }));
   // 分组题若有一百个类别，逐个和基准组比较既没有信息量，也会把结论句写成一面墙。
-  // 用样本量决定比较哪些组：太小的组（<max(3, 1%)）不参与，其余按人数取前 12。
+  // 用样本量决定比较哪些组：太小的组（<max(1, 1%)）不参与，其余按人数取前 12。
   const totalN = allGroups.reduce((sum, g) => sum + g.n, 0);
   const minN = Math.max(MIN_GROUP_N, Math.ceil(totalN * MIN_GROUP_SHARE));
   const eligible = allGroups.filter((g) => g.n >= minN);
   const pool = eligible.length >= 2 ? eligible : allGroups;
   const groups = pool.slice(0, MAX_COMPARE_GROUPS);
   const omittedGroups = allGroups.length - groups.length;
+  const omittedN = totalN - groups.reduce((sum, g) => sum + g.n, 0);
   const base = {
     group: group.id,
     compare: compare.id,
@@ -311,6 +313,7 @@ export function compareQuestions(group: Question, compare: Question, rows: Recor
     n: picked.length,
     groups,
     ...(omittedGroups > 0 ? { omittedGroups } : {}),
+    ...(omittedN > 0 ? { omitted: { groups: omittedGroups, n: omittedN } } : {}),
     test: null,
   };
   const groupNote = omittedGroups > 0 ? `分组题有 ${allGroups.length} 类，只比较人数最多的 ${MAX_COMPARE_GROUPS} 组（另有 ${omittedGroups} 组未纳入）；` : '';
@@ -318,10 +321,12 @@ export function compareQuestions(group: Question, compare: Question, rows: Recor
   if (picked.length === 0) return { ...base, mode: 'mean', rows: [], sentence: '没有同时有效回答这两道题的记录。' };
 
   if (compare.type === 'scale' || compare.type === 'numeric') {
+    const scaleRanks = compare.type === 'scale' ? likertRanks(rows.map((r) => r[compare.id])) : null;
     const read = (raw: string) => {
       const n = numericValues([raw])[0];
       if (n !== undefined) return n;
-      return compare.type === 'scale' ? likertScore(raw.trim()) : null;
+      const text = raw.trim();
+      return compare.type === 'scale' ? scaleRanks?.get(text) ?? likertScore(text) : null;
     };
     const perGroup = groups.map((g) =>
       picked

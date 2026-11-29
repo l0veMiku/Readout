@@ -1,7 +1,7 @@
 import type { CorrectionMethod, Question } from '../types.ts';
 import type { Interval } from './intervals.ts';
 import { tCDF } from './intervals.ts';
-import { likertScore, numericValues } from './infer.ts';
+import { likertRanks, likertScore, numericValues } from './infer.ts';
 import { formatCI } from './text.ts';
 import { adjustP } from './adjust.ts';
 import { spearmanPair } from './ranks.ts';
@@ -48,14 +48,15 @@ const Z975 = 1.959963984540054;
 export const isCorrQuestion = (q: Question | undefined) => !!q && q.included && (q.type === 'scale' || q.type === 'numeric');
 
 // 量表题按文本档位或数字取分，数值题取数字；与信度、交叉分析用的是同一套取分。
-export function corrValue(q: Question, raw: string | undefined): number | null {
+export function corrValue(q: Question, raw: string | undefined, ranks?: Map<string, number> | null): number | null {
   if (raw === undefined || raw === '') return null;
-  if (q.type === 'scale') return likertScore(raw) ?? numericValues([raw])[0] ?? null;
+  if (q.type === 'scale') return ranks?.get(raw.trim()) ?? likertScore(raw) ?? numericValues([raw])[0] ?? null;
   return numericValues([raw])[0] ?? null;
 }
 
 export function corrValues(q: Question, rows: Record<string, string>[]): (number | null)[] {
-  return rows.map((r) => corrValue(q, r[q.id]));
+  const ranks = q.type === 'scale' ? likertRanks(rows.map((r) => r[q.id])) : null;
+  return rows.map((r) => corrValue(q, r[q.id], ranks));
 }
 
 // 成对删除：只用两者都有作答的问卷。区间用 Fisher z，p 值用 t 分布，与 R cor.test 一致。

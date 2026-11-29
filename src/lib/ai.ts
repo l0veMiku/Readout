@@ -143,7 +143,7 @@ export function validateBaseUrl(baseUrl: string) {
   return url;
 }
 
-async function chat(config: AIConfig, messages: { role: 'system' | 'user'; content: string }[], maxTokens: number) {
+async function chat(config: AIConfig, messages: { role: 'system' | 'user'; content: string }[], maxTokens: number): Promise<{ content: string; finishReason: string | null }> {
   if (!config.apiKey.trim()) throw new AIError('还没有填写 API Key。');
   const base = validateBaseUrl(config.baseUrl);
   const url = new URL(`${base.toString().replace(/\/+$/, '')}/chat/completions`);
@@ -169,9 +169,10 @@ async function chat(config: AIConfig, messages: { role: 'system' | 'user'; conte
       detail = res.ok ? '' : providerDetail(await res.text().catch(() => ''));
     }
     if (!res.ok) throw new AIError(describeHttpError(res.status, config.baseUrl, detail));
-    const data = (await res.json()) as { choices?: { message?: { content?: unknown } }[] };
-    const content = data.choices?.[0]?.message?.content;
-    return typeof content === 'string' ? content : '';
+    const data = (await res.json()) as { choices?: { finish_reason?: unknown; message?: { content?: unknown } }[] };
+    const choice = data.choices?.[0];
+    const content = choice?.message?.content;
+    return { content: typeof content === 'string' ? content : '', finishReason: typeof choice?.finish_reason === 'string' ? choice.finish_reason : null };
   } catch (e) {
     if (e instanceof AIError) throw e;
     if (controller.signal.aborted) throw new AIError('请求超过 60 秒没有返回，请检查网络或稍后重试。');
@@ -183,14 +184,15 @@ async function chat(config: AIConfig, messages: { role: 'system' | 'user'; conte
 
 export async function testConnection(config: AIConfig) {
   const reply = await chat(config, [{ role: 'user', content: '只回复两个字母：ok' }], 8);
-  return reply.trim().slice(0, 40);
+  return reply.content.trim().slice(0, 40);
 }
 
 export async function summarizeOpenQuestion(config: AIConfig, title: string, valid: string[]): Promise<AIResult> {
   if (valid.length === 0) throw new AIError('这道题还没有有效回答。');
   const { sample, sampled } = sampleAnswers(valid);
-  const text = await chat(config, buildMessages(title, sample), 4096) || await chat(config, buildMessages(title, sample), 8192);
-  const { summary, themes } = parseThemes(text, sample);
+  const { content, finishReason } = await chat(config, buildMessages(title, sample), 8192);
+  if (finishReason === 'length') throw new AIError('模型输出被截断（finish_reason=length），请减少回答数量后重试。');
+  const { summary, themes } = parseThemes(content, sample);
   return {
     summary,
     themes,

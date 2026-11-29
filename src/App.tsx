@@ -42,8 +42,11 @@ import { setScoreForm } from './lib/scores.ts';
 import { reliabilityExtras } from './lib/reliabilityExtras.ts';
 import type { ReliabilityExtras } from './lib/reliabilityExtras.ts';
 import { ProModePanel } from './components/ProModePanel.tsx';
+import { SchemaReview } from './components/SchemaReview.tsx';
 import { DiagnosticsPage } from './components/DiagnosticsPage.tsx';
 import { buildDiagnostics } from './lib/diagnostics.ts';
+import { rememberGroupTitle, suggestSchema } from './lib/schemaReview.ts';
+import type { SchemaSuggestion } from './lib/schemaReview.ts';
 
 type View = 'home' | 'workspace' | 'compare' | 'correlation' | 'diagnostics' | 'report';
 
@@ -78,6 +81,8 @@ export default function App() {
   const [retainOpen, setRetainOpen] = useState(false);
   const [retainError, setRetainError] = useState('');
   const [snapshot, setSnapshot] = useState<WorkspaceSnapshot | null>(null);
+  const [schemaReview, setSchemaReview] = useState<SchemaSuggestion[] | null>(null);
+  const [schemaReviewOpen, setSchemaReviewOpen] = useState(false);
   const retainRef = useRef(retain);
   retainRef.current = retain;
   const datasetRef = useRef<Dataset | null>(dataset);
@@ -209,6 +214,9 @@ export default function App() {
     setCorrVars([]);
     setAiResults({});
     setTitle(name.replace(/\.[^.]+$/, ''));
+    const suggestions = suggestSchema(ds, analysisRows(ds));
+    setSchemaReview(suggestions.length > 0 ? suggestions : null);
+    setSchemaReviewOpen(suggestions.length > 0);
     go('workspace');
   };
 
@@ -244,6 +252,47 @@ export default function App() {
     saveRetain(true);
     setRetainError('');
     go('workspace');
+  };
+
+  const closeSchemaReview = () => {
+    setSchemaReviewOpen(false);
+    setSchemaReview(null);
+  };
+
+  const removeSchemaSuggestion = (id: string) => {
+    const remaining = (schemaReview ?? []).filter((s) => s.id !== id);
+    setSchemaReview(remaining.length > 0 ? remaining : null);
+    if (remaining.length === 0) setSchemaReviewOpen(false);
+  };
+
+  const updateSchemaTitle = (id: string, title: string) => {
+    setSchemaReview((items) => items?.map((item) => (item.id === id && item.kind === 'group' ? { ...item, title } : item)) ?? null);
+  };
+
+  const acceptSchemaSuggestion = (suggestion: SchemaSuggestion) => {
+    setDataset((d) => {
+      if (!d) return d;
+      return suggestion.kind === 'group'
+        ? mergeQuestions(d, suggestion.questionIds, suggestion.title)
+        : { ...d, questions: d.questions.map((q) => (q.id === suggestion.questionId ? withUserSchema(q, suggestion.to) : q)) };
+    });
+    if (suggestion.kind === 'group') rememberGroupTitle(suggestion.prefix, suggestion.count, suggestion.title);
+    removeSchemaSuggestion(suggestion.id);
+  };
+
+  const acceptAllSchemaSuggestions = () => {
+    if (!dataset || !schemaReview?.length) return;
+    let next = dataset;
+    for (const suggestion of schemaReview) {
+      if (suggestion.kind === 'group') {
+        next = mergeQuestions(next, suggestion.questionIds, suggestion.title);
+        rememberGroupTitle(suggestion.prefix, suggestion.count, suggestion.title);
+      } else {
+        next = { ...next, questions: next.questions.map((q) => (q.id === suggestion.questionId ? withUserSchema(q, suggestion.to) : q)) };
+      }
+    }
+    setDataset(next);
+    closeSchemaReview();
   };
 
   // 报告的三个出口都基于当前屏幕上的这份 DOM，导出不会改动分析状态。
@@ -714,6 +763,19 @@ export default function App() {
           />
         )}
       </ErrorBoundary>
+
+      {schemaReviewOpen && schemaReview && schemaReview.length > 0 && (
+        <Modal title="结构复核" wide onClose={closeSchemaReview}>
+          <SchemaReview
+            suggestions={schemaReview}
+            onTitle={updateSchemaTitle}
+            onAccept={acceptSchemaSuggestion}
+            onIgnore={removeSchemaSuggestion}
+            onAcceptAll={acceptAllSchemaSuggestions}
+            onSkip={closeSchemaReview}
+          />
+        </Modal>
+      )}
 
       {retainOpen && (
         <Modal title="本机保留" onClose={() => setRetainOpen(false)}>

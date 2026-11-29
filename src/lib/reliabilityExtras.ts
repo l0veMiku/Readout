@@ -1,6 +1,7 @@
 import type { ProModeOptions, Question } from '../types.ts';
 import type { Interval } from './intervals.ts';
 import { scaleRange, scaleScore } from './reliability.ts';
+import { likertRanks } from './infer.ts';
 import { alphaInterval } from './reliabilityInterval.ts';
 import { bartlett, correlationMatrix, kmo, singleFactorOmega } from './factor.ts';
 
@@ -19,7 +20,8 @@ export interface ReliabilityExtras {
 export function completeColumns(items: Question[], rows: Record<string, string>[]): number[][] | null {
   const scale = items.filter((q) => q.type === 'scale');
   if (scale.length < 2) return null;
-  const columns = scale.map((q) => rows.map((r) => scaleScore(r[q.id])));
+  const rankMaps = scale.map((q) => likertRanks(rows.map((r) => r[q.id])));
+  const columns = scale.map((q, j) => rows.map((r) => scaleScore(r[q.id], rankMaps[j])));
   const range = scaleRange(columns);
   if (!range) return null;
   const flipped = columns.map((col, j) => col.map((v) => (v === null ? null : scale[j].reversed ? range.min + range.max - v : v)));

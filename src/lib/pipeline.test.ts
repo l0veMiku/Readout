@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import type { Question, QuestionType } from '../types.ts';
-import { inferQuestions, inferType, splitMultiDetailed } from './infer.ts';
+import { inferQuestions, inferType, likertRanks, splitMultiDetailed } from './infer.ts';
 import { buildDataset, decodeText, parseGrid, parseWorkbook } from './parse.ts';
 import { buildFindings, computeStat, numericSamples, sampleNote, withBootstrap } from './stats.ts';
 import { bootstrapIntervals } from './intervals.ts';
@@ -282,6 +282,18 @@ test('numeric 1-5 batteries become a scale, lone coded columns stay single', () 
   assert.deepEqual(family.map((q) => q.type), ['scale', 'scale', 'scale', 'scale']);
 });
 
+test('1-5 batteries only promote contiguous columns', () => {
+  const rows = Array.from({ length: 12 }, (_, i) => ({
+    Q1: String((i % 4) + 1),
+    Q2: String(((i + 1) % 4) + 1),
+    '请说明您的原因': '这是一段足够长的开放回答',
+    Q3: String(((i + 2) % 4) + 1),
+    Q4: String(((i + 3) % 4) + 1),
+  }));
+  const { questions } = inferQuestions(['Q1', 'Q2', '请说明您的原因', 'Q3', 'Q4'], rows);
+  assert.deepEqual(questions.map((q) => q.type), ['single', 'single', 'open', 'single', 'single']);
+});
+
 test('explicit type markers beat keyword heuristics, and open text keeps its semicolons', () => {
   const rep = (xs: string[]) => Array.from({ length: 30 }, (_, i) => xs[i % xs.length]);
   const options = ['微信公众号平台', '朋友或同事推荐', '搜索引擎广告', '短视频平台', '线下推广活动'];
@@ -325,6 +337,13 @@ test('platform system columns from Tencent and Wenjuanxing exports are metadata'
   assert.equal(ds.questions[10].type, 'single');
 });
 
+test('English numeric headers are inferred as numeric', () => {
+  const rep = (xs: string[]) => Array.from({ length: 30 }, (_, i) => xs[i % xs.length]);
+  assert.equal(inferType('age', rep(['15', '16', '17', '18', '19', '20', '21', '22'])), 'numeric');
+  assert.equal(inferType('How many hours do you use it?', rep(['1.5', '2', '3.5', '4', '6'])), 'numeric');
+  assert.equal(inferType('satisfaction', rep(['1', '2', '3', '4', '5'])), 'scale');
+});
+
 test('1-10 integer codes are single choice unless the title marks a scale', () => {
   const rep = (xs: string[]) => Array.from({ length: 60 }, (_, i) => xs[i % xs.length]);
   assert.equal(inferType('1、手机部数', rep(['1', '2', '3', '4'])), 'single');
@@ -334,6 +353,20 @@ test('1-10 integer codes are single choice unless the title marks a scale', () =
   assert.equal(inferType('7.打分', rep(['1', '2', '3', '4', '5', '6', '7'])), 'scale');
   assert.equal(inferType('5、满意度（1–5 分）', rep(['1', '2', '3', '4', '5'])), 'scale');
   assert.equal(inferType('8.量表题', rep(['1', '2', '3', '4', '5', '6', '7', '8', '9', '10'])), 'scale');
+});
+
+test('4- and 7-point text scales map to ordinal ranks', () => {
+  const seven = ['非常不同意', '不同意', '有点不同意', '一般', '有点同意', '同意', '非常同意'];
+  assert.equal(inferType('您对服务的评价', Array.from({ length: 30 }, (_, i) => seven[i % seven.length])), 'scale');
+  const sevenRanks = likertRanks(seven)!;
+  assert.deepEqual(seven.map((x) => sevenRanks.get(x)), [1, 2, 3, 4, 5, 6, 7]);
+  const four = ['非常不同意', '不同意', '同意', '非常同意'];
+  const fourRanks = likertRanks(four)!;
+  assert.deepEqual(four.map((x) => fourRanks.get(x)), [1, 2, 3, 4]);
+  const q: Question = { id: 'q', title: 't', rawTitle: 't', type: 'scale', included: true };
+  const s = computeStat(q, Array.from({ length: 16 }, (_, i) => ({ q: four[i % four.length] })));
+  assert.equal(s.kind, 'scale');
+  if (s.kind === 'scale') assert.equal(s.mean, 2.5);
 });
 
 test('text Likert labels are scored in order and keep their wording', () => {

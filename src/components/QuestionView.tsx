@@ -520,7 +520,7 @@ export function ThemeList({ result }: { result: AIResult }) {
           <header>
             <h4>{t.name}</h4>
             <span className={`tag tag-${t.sentiment}`}>{SENTIMENT_LABELS[t.sentiment]}</span>
-            <span className="theme-count">约 {t.count} 条</span>
+            <span className="theme-count">样本中约 {t.count} 条</span>
           </header>
           {t.description && <p>{t.description}</p>}
           {t.quotes.length > 0 && (

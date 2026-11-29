@@ -3,11 +3,11 @@ import { cleanTitle, isAnswer } from './text.ts';
 
 const META = /^(?:序号|编号|问卷编号|答卷编号|id|no|num|index|uuid|guid|开始(?:答题|答卷|填写)?(?:时间|日期)|结束(?:答题|答卷|填写)?(?:时间|日期)|完成(?:时间|日期)|提交(?:答卷)?(?:时间|日期)|(?:答题|答卷|填写|作答)(?:时间|日期|时长)|提交时间戳|时间戳|所用时间|用时|耗时|来源|来源渠道|来源详情|来自ip|ip地址|ip|ua|user.?agent|referrer|浏览器|操作系统|设备|设备类型|终端|地理位置.*|姓名|名字|学号|工号|手机(?:号|号码)?|电话|邮箱|e-?mail|微信|openid|用户名|用户id|uid|语言|清洗数据结果|清洗数据.*|智能清洗.*|无效概率|自定义字段)$/i;
 
-const MULTI_HINT = /多选|任选|multiple\s*choice/i;
-const SINGLE_HINT = /单选|单选题/;
-const SCALE_MARK = /[（(【\[]\s*(?:量表题?|评分题?|打分题?|nps)\s*[）)】\]]|量表题$/i;
-const SCALE_HINT = /1\s*[-–—~至到]\s*\d+\s*分|量表|评分|打分|满意度|(?:同意|认同|愿意|了解|符合|支持|接受)程度|非常不同意|nps/i;
-const NUMERIC_HINT = /金额|费用|价格|多少钱|多少元|支付|年龄|时长|小时|分钟|天数|次数|收入|工资|薪资|身高|体重|距离|人数|数量|分数|总分|得分|cc|排量/;
+const MULTI_HINT = /多选|任选|multiple\s*choice|select\s+all|choose\s+all/i;
+const SINGLE_HINT = /单选|单选题|single\s*choice|choose\s+one/i;
+const SCALE_MARK = /[（(【\[]\s*(?:量表题?|评分题?|打分题?|nps|scale|rating)\s*[）)】\]]|量表题$/i;
+const SCALE_HINT = /1\s*[-–—~至到]\s*\d+\s*分|量表|评分|打分|满意度|(?:同意|认同|愿意|了解|符合|支持|接受)程度|非常不同意|nps|\bscale\b|\brating\b|\bsatisfaction\b|\blikert\b/i;
+const NUMERIC_HINT = /金额|费用|价格|多少钱|多少元|支付|年龄|时长|小时|分钟|天数|次数|收入|工资|薪资|身高|体重|距离|人数|数量|分数|总分|得分|cc|排量|\bage\b|\byears?\b|\bhours?\b|\bminutes?\b|\bamount\b|\bincome\b|\bprice\b|\bscore\b|\bdistance\b|\bheight\b|\bweight\b/i;
 const OPEN_HINT = /建议|原因|为何|为什么|什么问题|问题是什么|什么建议|期待|期望|看法|意见|想法|评价|说明|描述|谈谈|留言|补充|理由|感受|吐槽|访谈|想一想|写一写|请输入|请填写|请说明|简述|简要|怎么|如何|哪些|请列举|请具体/;
 const STRONG_OPEN = /建议|原因|为何|为什么|什么问题|问题是什么|什么建议|期待|期望|看法|意见|想法|评价|说明|描述|谈谈|留言|补充|理由|感受|吐槽|访谈|想一想|写一写|请说明|简述|简要|怎么|如何/;
 
@@ -39,6 +39,30 @@ const LIKERT: Record<string, number> = {
   关注: 4, 比较关注: 4, 非常关注: 5,
   完全不愿意: 1, 不愿意: 2, 比较不愿意: 2,
   愿意: 4, 比较愿意: 4, 非常愿意: 5,
+};
+
+// 只用于「把这道题实际出现的标签排成 1..k」，不参与旧版 likertScore 的固定分值。
+// 7 点量表的中间档位有独立位置；4 点/5 点会在各自题目内重新线性映射。
+const LIKERT_ORDER: Record<string, number> = {
+  完全不同意: 1, 非常不同意: 1, 很不同意: 1,
+  不同意: 2, 比较不同意: 2, 不太同意: 2, 有些不同意: 2,
+  有点不同意: 3, 稍微不同意: 3, 略微不同意: 3,
+  一般: 4, 一般般: 4, 中立: 4, 不确定: 4, 说不好: 4,
+  有点同意: 5, 稍微同意: 5, 略微同意: 5,
+  同意: 6, 比较同意: 6, 基本同意: 6, 有些同意: 6,
+  非常同意: 7, 完全同意: 7,
+  完全不符合: 1, 非常不符合: 1, 很不符合: 1,
+  不符合: 2, 比较不符合: 2, 不太符合: 2, 有些不符合: 2,
+  有点不符合: 3, 稍微不符合: 3, 略微不符合: 3,
+  有点符合: 5, 稍微符合: 5, 略微符合: 5,
+  比较符合: 5, 基本符合: 6, 符合: 6,
+  非常符合: 7, 完全符合: 7,
+  非常不满意: 1, 不满意: 2, 比较不满意: 2, 有点不满意: 3,
+  满意: 6, 比较满意: 6, 有点满意: 5, 非常满意: 7,
+  完全不关注: 1, 不关注: 2, 比较不关注: 2, 有点不关注: 3,
+  关注: 6, 比较关注: 6, 有点关注: 5, 非常关注: 7,
+  完全不愿意: 1, 不愿意: 2, 比较不愿意: 2, 有点不愿意: 3,
+  愿意: 6, 比较愿意: 6, 有点愿意: 5, 非常愿意: 7,
 };
 
 export function splitMultiDetailed(value: string): { name: string; note?: string }[] {
@@ -74,11 +98,25 @@ export function likertScore(label: string): number | null {
   return LIKERT[label.trim()] ?? null;
 }
 
+export function likertOrder(label: string): number | null {
+  return LIKERT_ORDER[label.trim()] ?? null;
+}
+
+// 把一列实际出现的文本档位按语义顺序压成 1..k；未知标签返回 null。
+export function likertRanks(values: (string | undefined)[]): Map<string, number> | null {
+  const labels = [...new Set(values.map((v) => (v ?? '').trim()).filter((v) => v !== ''))];
+  if (labels.length < 2) return null;
+  const ordered = labels.map((label) => ({ label, order: likertOrder(label) }));
+  if (ordered.some((x) => x.order === null)) return null;
+  ordered.sort((a, b) => (a.order as number) - (b.order as number));
+  return new Map(ordered.map((x, i) => [x.label, i + 1]));
+}
+
 export function isLikert(values: string[]) {
   const distinct = [...new Set(values)];
   if (distinct.length < 3 || distinct.length > 7) return false;
-  const scores = distinct.map(likertScore);
-  return scores.every((s) => s !== null) && new Set(scores).size >= 3;
+  const orders = distinct.map(likertOrder);
+  return orders.every((s) => s !== null) && new Set(orders).size >= 3;
 }
 
 // 表头形如「第6题(运动)」或「题干[子项]」时返回题组题干和子项名。
@@ -200,24 +238,28 @@ export function inferQuestions(headers: string[], rows: Record<string, string>[]
 }
 
 // 数字编码的 1–5 量表：单独一列时与「按选项序号导出」的选择题无法区分，
-// 但同一份问卷里连续出现三列以上、取值范围相同的整数题，基本是同一套量表。
+// 只有同一段连续列里出现三列以上、取值范围相同的整数题，才像一套量表；
+// 中间被名义题、文本题或显式单选隔开的列不合并，避免跨章节误提升。
 // 显式写了「单选」或题干是常见名义变量的列不提升。
 function promoteNumericBattery(questions: Question[], rows: Record<string, string>[]) {
-  const buckets = new Map<string, Question[]>();
-  for (const q of questions) {
-    if (q.type !== 'single' || SINGLE_HINT.test(q.rawTitle) || NOMINAL_HINT.test(q.title)) continue;
+  const eligible = (q: Question) => {
+    if (q.type !== 'single' || SINGLE_HINT.test(q.rawTitle) || NOMINAL_HINT.test(q.title)) return false;
     const values = rows.map((r) => r[q.id]).filter(isAnswer);
-    if (values.length === 0) continue;
+    if (values.length === 0) return false;
     const nums = numericValues(values);
-    if (nums.length !== values.length || !nums.every((n) => Number.isInteger(n))) continue;
+    if (nums.length !== values.length || !nums.every((n) => Number.isInteger(n))) return false;
     const distinct = new Set(nums);
-    if (distinct.size < 3 || Math.min(...nums) < 1 || Math.max(...nums) > 5) continue;
-    // 不要求每道题恰好用到同样的档位：有的题可能没人选 1 或 5。
-    // 同一份问卷里 3 列以上 1–5 整数题，按同一套量表处理。
-    buckets.set('likert-1-5', [...(buckets.get('likert-1-5') ?? []), q]);
+    return distinct.size >= 3 && Math.min(...nums) >= 1 && Math.max(...nums) <= 5;
+  };
+
+  let run: Question[] = [];
+  const flush = () => {
+    if (run.length >= 3) for (const q of run) q.type = 'scale';
+    run = [];
+  };
+  for (const q of questions) {
+    if (eligible(q)) run.push(q);
+    else flush();
   }
-  for (const list of buckets.values()) {
-    if (list.length < 3) continue;
-    for (const q of list) q.type = 'scale';
-  }
+  flush();
 }

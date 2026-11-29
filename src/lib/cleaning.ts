@@ -1,6 +1,7 @@
 import type { Cleaning, CleaningRule, Dataset, Question, RuleMode, RuleType } from '../types.ts';
 import { splitMulti } from './infer.ts';
 import { scaleRange, scaleScore } from './reliability.ts';
+import { likertRanks } from './infer.ts';
 import { median } from './stats.ts';
 import { isAnswer } from './text.ts';
 
@@ -139,12 +140,14 @@ export function durationInfo(dataset: Dataset): DurationInfo | null {
 interface GroupContext {
   members: Question[];
   range: { min: number; max: number } | null;
+  rankMaps: (Map<string, number> | null)[];
 }
 
 function groupContext(dataset: Dataset, groupId: string): GroupContext | null {
   const members = dataset.questions.filter((q) => q.groupId === groupId && q.included && q.type === 'scale');
   if (members.length < 2) return null;
-  return { members, range: scaleRange(members.map((q) => dataset.rows.map((r) => scaleScore(r[q.id])))) };
+  const rankMaps = members.map((q) => likertRanks(dataset.rows.map((r) => r[q.id])));
+  return { members, range: scaleRange(members.map((q, j) => dataset.rows.map((r) => scaleScore(r[q.id], rankMaps[j])))), rankMaps };
 }
 
 interface RuleContext {
@@ -183,8 +186,8 @@ function ruleHits(rule: CleaningRule, row: Record<string, string>, ri: number, c
       let negative = 0;
       let posSum = 0;
       let negSum = 0;
-      for (const q of g.members) {
-        const v = scaleScore(row[q.id]);
+      for (const [qi, q] of g.members.entries()) {
+        const v = scaleScore(row[q.id], g.rankMaps[qi]);
         if (v === null) return false;
         if (q.reversed) {
           negative++;
