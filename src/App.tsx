@@ -14,7 +14,7 @@ import { CleaningPanel } from './components/CleaningPanel.tsx';
 import { AISettings, currentConfig } from './components/AISettings.tsx';
 import { ErrorBoundary } from './components/ErrorBoundary.tsx';
 import { decodeText, parseFile } from './lib/parse.ts';
-import { applyQuestionMap, parseQualtricsQuestions } from './lib/qualtricsMap.ts';
+import { applyQuestionMap, parseQualtricsQuestions, splitSurveyFiles } from './lib/qualtricsMap.ts';
 import { buildFindings, computeStat, numericSamples, validRowCount, withBootstrap } from './lib/stats.ts';
 import type { Stat } from './lib/stats.ts';
 import { answersOf } from './lib/stats.ts';
@@ -169,6 +169,21 @@ export default function App() {
 
   const load = async (file: File) => {
     adopt(await parseFile(file), file.name);
+  };
+
+  const loadMany = async (files: File[]) => {
+    const { data, mapping } = splitSurveyFiles(files);
+    if (!data) throw new Error('没有找到问卷数据文件。');
+    const ds = await parseFile(data);
+    if (!mapping) {
+      adopt(ds, data.name);
+      return;
+    }
+    const { text } = decodeText(await mapping.arrayBuffer());
+    const map = parseQualtricsQuestions(text);
+    if (Object.keys(map).length === 0) throw new Error('映射文件里没有 qnames/question 两列。');
+    if (ds.format?.id !== 'qualtrics') throw new Error('题干映射只适用于 Qualtrics 导出。');
+    adopt(applyQuestionMap(ds, map), data.name);
   };
 
   const loadDemo = async () => {
@@ -446,6 +461,7 @@ export default function App() {
             onMergeQuestions={mergeIntoGroup}
             onSplitGroup={split}
             onLoad={load}
+            onLoadMany={loadMany}
             onDemo={loadDemo}
             aiResults={aiResults}
             hasKey={hasKey}
@@ -530,7 +546,7 @@ export default function App() {
             <Report dataset={analysis} stats={stats} findings={findings} title={title} aiResults={aiResults} comparison={comparison} correlation={corr} reliabilities={reliabilities} rows={baseRows} cleaning={cleaning} pro={pro} extras={extras} diagnostics={diagnostics} />
           </div>
         ) : (
-          <Home onLoad={load} onDemo={loadDemo} resumeTitle={dataset ? title : undefined} onResume={() => go('workspace')} />
+          <Home onLoad={load} onLoadMany={loadMany} onDemo={loadDemo} resumeTitle={dataset ? title : undefined} onResume={() => go('workspace')} />
         )}
       </ErrorBoundary>
 

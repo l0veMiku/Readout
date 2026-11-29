@@ -3,6 +3,7 @@ import { ParseError, SUPPORTED_EXTENSIONS } from '../lib/parse.ts';
 
 interface HomeProps {
   onLoad: (file: File) => Promise<void>;
+  onLoadMany?: (files: File[]) => Promise<void>;
   onDemo: () => Promise<void>;
   resumeTitle?: string;
   onResume?: () => void;
@@ -31,19 +32,21 @@ export function Brand({ onClick }: { onClick: () => void }) {
 
 interface FileDropProps {
   onLoad: (file: File) => Promise<void>;
+  onLoadMany?: (files: File[]) => Promise<void>;
   onError: (msg: string) => void;
   compact?: boolean;
 }
 
-export function FileDrop({ onLoad, onError, compact }: FileDropProps) {
+export function FileDrop({ onLoad, onLoadMany, onError, compact }: FileDropProps) {
   const [dragging, setDragging] = useState(false);
   const [busy, setBusy] = useState(false);
 
-  const handle = async (file: File | undefined) => {
-    if (!file) return;
+  const handle = async (files: File[]) => {
+    if (files.length === 0) return;
     setBusy(true);
     try {
-      await onLoad(file);
+      if (files.length > 1 && onLoadMany) await onLoadMany(files);
+      else await onLoad(files[0]);
     } catch (e) {
       onError(e instanceof ParseError ? e.message : `读取失败：${e instanceof Error ? e.message : '未知错误'}`);
     } finally {
@@ -62,25 +65,26 @@ export function FileDrop({ onLoad, onError, compact }: FileDropProps) {
       onDrop={(e) => {
         e.preventDefault();
         setDragging(false);
-        void handle(e.dataTransfer.files[0]);
+        void handle(Array.from(e.dataTransfer.files));
       }}
     >
       <input
         type="file"
         accept={SUPPORTED_EXTENSIONS.map((x) => `.${x}`).join(',')}
+        multiple
         onChange={(e) => {
-          void handle(e.target.files?.[0]);
+          void handle(Array.from(e.target.files ?? []));
           e.target.value = '';
         }}
         disabled={busy}
       />
       <span className={compact ? 'btn' : 'btn primary'}>{busy ? '正在读取…' : compact ? '换一份文件' : '选择问卷文件'}</span>
-      {!compact && <span className="drop-hint">支持 .xlsx / .xls / .csv，最多 2 万行 · 也可以把文件拖到这里</span>}
+      {!compact && <span className="drop-hint">支持 .xlsx / .xls / .csv，最多 2 万行 · 可拖入或一次选择多个文件（Qualtrics 数据 + *_questions.csv）</span>}
     </label>
   );
 }
 
-export function Home({ onLoad, onDemo, resumeTitle, onResume }: HomeProps) {
+export function Home({ onLoad, onLoadMany, onDemo, resumeTitle, onResume }: HomeProps) {
   const [error, setError] = useState('');
   const [demoBusy, setDemoBusy] = useState(false);
 
@@ -116,7 +120,7 @@ export function Home({ onLoad, onDemo, resumeTitle, onResume }: HomeProps) {
           全程在浏览器里完成，文件不上传，不需要登录。
         </p>
 
-        <FileDrop onLoad={onLoad} onError={setError} />
+        <FileDrop onLoad={onLoad} onLoadMany={onLoadMany} onError={setError} />
         <button className="link demo-link" onClick={() => void loadDemo()} disabled={demoBusy}>
           {demoBusy ? '正在加载…' : '先看看示例数据：128 份「大学生 AI 工具使用调查」→'}
         </button>

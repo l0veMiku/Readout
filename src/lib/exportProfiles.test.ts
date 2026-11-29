@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { buildDataset, parseCsv } from './parse.ts';
 import { detectProfile, EXPORT_PROFILES } from './exportProfiles.ts';
 import { withUserSchema } from './schemaInference.ts';
-import { applyQuestionMap, parseQualtricsQuestions } from './qualtricsMap.ts';
+import { applyQuestionMap, parseQualtricsQuestions, splitSurveyFiles } from './qualtricsMap.ts';
 import { computeStat } from './stats.ts';
 
 function fixture(name: string) {
@@ -97,4 +97,14 @@ test('Qualtrics question map replaces Q numbers with real stems', () => {
   const item = applied.questions.find((q) => q.rawTitle.includes('Q5'));
   assert.ok(item?.title.startsWith('Please rate the following statements: · '));
   assert.ok(applied.questions.find((q) => q.rawTitle === 'Q1')?.schema?.evidence.includes('Qualtrics 题干映射'));
+});
+
+
+test('multi-file selection finds the data and the Qualtrics mapping', () => {
+  const data = { name: 'survey.csv', size: 2000 };
+  const map = { name: 'survey_questions.csv', size: 100 };
+  assert.deepEqual(splitSurveyFiles([data, map]), { data, mapping: map, extra: [] });
+  const other = { name: 'other.csv', size: 50 };
+  assert.deepEqual(splitSurveyFiles([data, other]), { data, mapping: other, extra: [] });
+  assert.deepEqual(splitSurveyFiles([data]), { data, mapping: null, extra: [] });
 });

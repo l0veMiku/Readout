@@ -60,3 +60,16 @@ export function applyQuestionMap(dataset: Dataset, map: QuestionMap): Dataset {
     format: dataset.format ? { ...dataset.format, notes } : dataset.format,
   };
 }
+
+
+// 一次选择多个文件时：优先按 *_questions.csv 认映射文件；否则把较小的文件当映射。
+export function splitSurveyFiles<T extends { name: string; size: number }>(files: T[]): { data: T | null; mapping: T | null; extra: T[] } {
+  if (files.length === 0) return { data: null, mapping: null, extra: [] };
+  if (files.length === 1) return { data: files[0], mapping: null, extra: [] };
+  const named = files.find((f) => /(?:^|[_-])questions?\.csv$/i.test(f.name));
+  const sorted = [...files].sort((a, b) => b.size - a.size);
+  const mapping = named ?? (files.length === 2 ? sorted[1] : null);
+  const data = sorted.find((f) => f !== mapping) ?? null;
+  const extra = files.filter((f) => f !== data && f !== mapping);
+  return { data, mapping, extra };
+}

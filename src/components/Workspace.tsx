@@ -26,6 +26,7 @@ interface WorkspaceProps {
   onMergeQuestions: (ids: string[], title: string) => void;
   onSplitGroup: (id: string) => void;
   onLoad: (file: File) => Promise<void>;
+  onLoadMany?: (files: File[]) => Promise<void>;
   onDemo: () => Promise<void>;
   aiResults: Record<string, AIResult>;
   hasKey: boolean;
@@ -47,7 +48,7 @@ interface WorkspaceProps {
   proMissingRate: boolean;
 }
 
-export function Workspace({ dataset, stats, findings, title, onTitle, onChangeType, onToggle, onMergeQuestions, onSplitGroup, onLoad, onDemo, aiResults, hasKey, onOpenSettings, onRun, reliabilities, extras, onToggleReversed, rows, cleaning, onOpenCleaning, onQuestionMap, scoreStates, onScore, onScoreForm, scoreFormsEnabled, proDistribution, proMissingRate }: WorkspaceProps) {
+export function Workspace({ dataset, stats, findings, title, onTitle, onChangeType, onToggle, onMergeQuestions, onSplitGroup, onLoad, onLoadMany, onDemo, aiResults, hasKey, onOpenSettings, onRun, reliabilities, extras, onToggleReversed, rows, cleaning, onOpenCleaning, onQuestionMap, scoreStates, onScore, onScoreForm, scoreFormsEnabled, proDistribution, proMissingRate }: WorkspaceProps) {
   const [navOpen, setNavOpen] = useState(false);
   const [error, setError] = useState('');
   const [mergeFrom, setMergeFrom] = useState<Question | null>(null);
@@ -141,6 +142,7 @@ export function Workspace({ dataset, stats, findings, title, onTitle, onChangeTy
             <FileDrop
               compact
               onLoad={onLoad}
+              onLoadMany={onLoadMany}
               onError={(msg) => setError(msg)}
             />
             <button
