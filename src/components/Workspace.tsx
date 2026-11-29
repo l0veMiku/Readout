@@ -36,6 +36,7 @@ interface WorkspaceProps {
   rows: Record<string, string>[];
   cleaning: CleaningSummary | null;
   onOpenCleaning: () => void;
+  onQuestionMap: (file: File) => Promise<void>;
   scoreStates: ScoreState[];
   onScore: (groupId: string, missing: ScoreMissing | null) => void;
   // 专业模式：各题组的信度扩展，以及得分形式的选择。
@@ -46,7 +47,7 @@ interface WorkspaceProps {
   proMissingRate: boolean;
 }
 
-export function Workspace({ dataset, stats, findings, title, onTitle, onChangeType, onToggle, onMergeQuestions, onSplitGroup, onLoad, onDemo, aiResults, hasKey, onOpenSettings, onRun, reliabilities, extras, onToggleReversed, rows, cleaning, onOpenCleaning, scoreStates, onScore, onScoreForm, scoreFormsEnabled, proDistribution, proMissingRate }: WorkspaceProps) {
+export function Workspace({ dataset, stats, findings, title, onTitle, onChangeType, onToggle, onMergeQuestions, onSplitGroup, onLoad, onDemo, aiResults, hasKey, onOpenSettings, onRun, reliabilities, extras, onToggleReversed, rows, cleaning, onOpenCleaning, onQuestionMap, scoreStates, onScore, onScoreForm, scoreFormsEnabled, proDistribution, proMissingRate }: WorkspaceProps) {
   const [navOpen, setNavOpen] = useState(false);
   const [error, setError] = useState('');
   const [mergeFrom, setMergeFrom] = useState<Question | null>(null);
@@ -154,6 +155,22 @@ export function Workspace({ dataset, stats, findings, title, onTitle, onChangeTy
             <button className="btn" onClick={onOpenCleaning}>
               数据清洗{cleaning && cleaning.excluded + cleaning.flagged > 0 ? `（剔除 ${cleaning.excluded}${cleaning.flagged > 0 ? `，标记 ${cleaning.flagged}` : ''}）` : ''}
             </button>
+            {dataset.format?.id === 'qualtrics' && (
+              <label className="btn" title="上传 Qualtrics 的 *_questions.csv，用真实题干替换 Q1/Q5_1">
+                题干映射
+                <input
+                  type="file"
+                  accept=".csv,text/csv"
+                  hidden
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    e.target.value = '';
+                    if (!f) return;
+                    onQuestionMap(f).catch((err) => setError(err instanceof Error ? err.message : '题干映射读取失败。'));
+                  }}
+                />
+              </label>
+            )}
           </div>
           {error && <p className="alert">{error}</p>}
         </header>

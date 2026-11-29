@@ -13,7 +13,8 @@ import { Modal } from './components/Modal.tsx';
 import { CleaningPanel } from './components/CleaningPanel.tsx';
 import { AISettings, currentConfig } from './components/AISettings.tsx';
 import { ErrorBoundary } from './components/ErrorBoundary.tsx';
-import { parseFile } from './lib/parse.ts';
+import { decodeText, parseFile } from './lib/parse.ts';
+import { applyQuestionMap, parseQualtricsQuestions } from './lib/qualtricsMap.ts';
 import { buildFindings, computeStat, numericSamples, validRowCount, withBootstrap } from './lib/stats.ts';
 import type { Stat } from './lib/stats.ts';
 import { answersOf } from './lib/stats.ts';
@@ -119,6 +120,13 @@ export default function App() {
     });
     return () => cancelAnimationFrame(id);
   }, [view, pendingJump]);
+
+  const loadQuestionMap = async (file: File) => {
+    const { text } = decodeText(await file.arrayBuffer());
+    const map = parseQualtricsQuestions(text);
+    if (Object.keys(map).length === 0) throw new Error('没有读到 qnames/question 两列，无法应用题干映射。');
+    setDataset((d) => (d ? applyQuestionMap(d, map) : d));
+  };
 
   const adopt = (ds: Dataset, name: string) => {
     setDataset(ds);
@@ -455,6 +463,7 @@ export default function App() {
             proMissingRate={pro.on && pro.missingTable}
             cleaning={cleaning}
             onOpenCleaning={() => setCleaningOpen(true)}
+            onQuestionMap={loadQuestionMap}
           />
         ) : showCompare && analysis ? (
           <ComparePage

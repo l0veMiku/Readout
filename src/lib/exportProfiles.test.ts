@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { buildDataset, parseCsv } from './parse.ts';
 import { detectProfile, EXPORT_PROFILES } from './exportProfiles.ts';
 import { withUserSchema } from './schemaInference.ts';
+import { applyQuestionMap, parseQualtricsQuestions } from './qualtricsMap.ts';
 import { computeStat } from './stats.ts';
 
 function fixture(name: string) {
@@ -81,4 +82,19 @@ test('user type changes are marked and not overwritten by inference metadata', (
   assert.equal(changed.type, 'scale');
   assert.equal(changed.schema?.source, 'user');
   assert.equal(changed.schema?.confirmed, true);
+});
+
+
+test('Qualtrics question map replaces Q numbers with real stems', () => {
+  const ds = fixture('qualtrics-matrix.csv');
+  const text = readFileSync(new URL('../../fixtures/surveys/qualtrics-questions.csv', import.meta.url), 'utf8');
+  const map = parseQualtricsQuestions(text);
+  assert.equal(map.Q1, 'How old are you?');
+  assert.equal(map.Q5, 'Please rate the following statements:');
+  const applied = applyQuestionMap(ds, map);
+  assert.equal(applied.questions.find((q) => q.rawTitle === 'Q1')?.title, 'How old are you?');
+  assert.equal(applied.groups.find((g) => g.title.startsWith('Please rate'))?.title, 'Please rate the following statements:');
+  const item = applied.questions.find((q) => q.rawTitle.includes('Q5'));
+  assert.ok(item?.title.startsWith('Please rate the following statements: · '));
+  assert.ok(applied.questions.find((q) => q.rawTitle === 'Q1')?.schema?.evidence.includes('Qualtrics 题干映射'));
 });
