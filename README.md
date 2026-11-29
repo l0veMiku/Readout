@@ -99,27 +99,27 @@ BENCH_RUNS=1 npm run bench:20k
 
 ```mermaid
 flowchart TD
-  H["首页：上传 / 示例数据"] --> W["工作台<br/>逐题卡片 · 题组 · 维度得分"]
+  H["首页：上传 / 示例数据"] --> W["工作台：逐题卡片 / 题组 / 维度得分"]
   W --> C["交叉分析"]
   W --> R["相关分析"]
-  W --> D["数据诊断<br/>（仅专业模式）"]
+  W --> D["数据诊断：基础检查 / 专业模式补充指标"]
   W --> P["报告"]
   C --> P
   R --> P
-  D -. "查看：跳回卡片并高亮" .-> W
-  P --> E["导出 HTML<br/>下载 PDF / 打印"]
+  D -.->|查看：跳回卡片并高亮| W
+  P --> E["导出 HTML / 下载 PDF / 打印"]
 ```
 
 ```mermaid
 flowchart LR
-  F["Excel / CSV"] --> PA["解析 · 题型与题组识别"]
-  PA --> DS["Dataset<br/>rows · questions · groups"]
-  DS --> CL["清洗 → 计入分析的行"]
-  DS --> SC["维度得分<br/>均值 / 求和 / z"]
-  CL --> ST["统计<br/>stats · 信度 · 专业扩展"]
+  F["Excel / CSV"] --> PA["解析：题型与题组识别"]
+  PA --> DS["Dataset：rows / questions / groups"]
+  DS --> CL["清洗：计入分析的行"]
+  DS --> SC["维度得分：均值 / 求和 / z"]
+  CL --> ST["统计：stats / 信度 / 专业扩展"]
   SC --> ST
-  ST --> AN["交叉分析 · 相关分析"]
-  AN --> DG["数据诊断<br/>缺失 / 分布 / 信度 / KMO / 相关热图"]
+  ST --> AN["交叉分析 / 相关分析"]
+  AN --> DG["数据诊断：缺失 / 分布 / 信度 / KMO / 相关热图"]
   ST --> DG
   AN --> RP["报告"]
   DG --> RP
