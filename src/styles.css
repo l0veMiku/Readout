@@ -1570,37 +1570,213 @@ button {
 .cmp-pickers {
   display: flex;
   flex-wrap: wrap;
+  align-items: flex-start;
   gap: 16px;
   margin-top: 4px;
 }
 
-.cmp-pickers label {
+.qpick-field {
   display: grid;
   gap: 6px;
   min-width: 0;
-  flex: 1 1 260px;
-  max-width: 440px;
+  flex: 1 1 300px;
+  max-width: 520px;
 }
 
-.cmp-pickers span {
+.qpick-label {
   font-size: 12.5px;
   color: var(--ink-3);
   font-weight: 600;
   letter-spacing: 0.06em;
 }
 
-.cmp-pickers select {
+.qpick {
+  position: relative;
+  min-width: 0;
+}
+
+.qpick-trigger {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 9px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+  font-size: 14px;
+  line-height: 1.4;
+  text-align: left;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.qpick-trigger:hover {
+  border-color: var(--green-mid);
+}
+
+.qpick-trigger[aria-expanded='true'] {
+  border-color: var(--green);
+  box-shadow: 0 0 0 3px rgba(31, 94, 70, 0.1);
+}
+
+.qpick-value,
+.qpick-placeholder {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.qpick-placeholder {
+  color: var(--ink-3);
+}
+
+.qpick-badge {
+  flex: none;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--green-soft);
+  color: var(--green-ink);
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.6;
+  white-space: nowrap;
+}
+
+.qpick-chev {
+  flex: none;
+  color: var(--ink-3);
+  transition: transform 0.15s ease;
+}
+
+.qpick-trigger[aria-expanded='true'] .qpick-chev {
+  transform: rotate(180deg);
+}
+
+.qpick-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 60;
+  width: max(100%, 340px);
+  max-width: min(520px, calc(100vw - 56px));
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--sheet);
+  box-shadow: 0 18px 40px rgba(29, 38, 33, 0.16);
+}
+
+.qpick-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 11px;
+  border-bottom: 1px solid var(--line);
+  color: var(--ink-3);
+  background: #fff;
+}
+
+.qpick-search input {
   width: 100%;
   min-width: 0;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: #fff;
-  padding: 8px 10px;
+  border: 0;
+  outline: 0;
+  background: transparent;
   font-size: 14px;
 }
 
-.cmp-pickers select:hover {
-  border-color: var(--green-mid);
+.qpick-search input::placeholder {
+  color: var(--ink-3);
+}
+
+.qpick-clear {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 8px 12px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: transparent;
+  color: var(--ink-3);
+  font-size: 12.5px;
+  text-align: left;
+}
+
+.qpick-clear:hover {
+  background: var(--green-soft);
+  color: var(--ink);
+}
+
+.qpick-clear span {
+  font-size: 16px;
+  line-height: 1;
+}
+
+.qpick-list {
+  max-height: 300px;
+  margin: 0;
+  padding: 6px;
+  overflow: auto;
+  list-style: none;
+}
+
+.qpick-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 9px 9px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.45;
+  text-align: left;
+}
+
+.qpick-option:hover,
+.qpick-option.active {
+  background: #eef4f0;
+}
+
+.qpick-option.selected {
+  background: var(--green-soft);
+  color: var(--green-ink);
+  font-weight: 600;
+}
+
+.qpick-option-title {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.qpick-check {
+  flex: none;
+  width: 14px;
+  color: var(--green);
+  font-size: 13px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.qpick-empty {
+  margin: 0;
+  padding: 18px 12px;
+  color: var(--ink-3);
+  font-size: 13px;
+  text-align: center;
+}
+
+.cmp-picker-hint {
+  margin: -2px 0 0;
+  color: var(--ink-3);
+  font-size: 12.5px;
 }
 
 .cmp-caption {
@@ -1867,52 +2043,74 @@ button {
   margin-top: 14px;
 }
 
-.corr-pairs-toggle {
+.corr-pairs-toggle,
+.cmp-lines-toggle {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 9px;
   width: 100%;
   margin: 0;
-  padding: 12px 2px 2px;
-  border: 0;
-  border-top: 1px dashed var(--line);
-  border-radius: 0;
-  background: none;
-  color: var(--green);
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--green-ink);
   font-family: inherit;
   font-size: 13.5px;
   font-weight: 600;
   text-align: left;
   cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
 }
 
-.corr-pairs-toggle:hover span {
-  text-decoration: underline;
+.cmp-lines-toggle {
+  margin-top: 14px;
 }
 
-.corr-pairs-toggle:focus-visible {
+.corr-pairs-toggle:hover,
+.cmp-lines-toggle:hover {
+  border-color: var(--green-mid);
+  background: var(--green-soft);
+}
+
+.corr-pairs-toggle:focus-visible,
+.cmp-lines-toggle:focus-visible {
   outline: 2px solid var(--green-mid);
   outline-offset: 2px;
 }
 
-.corr-pairs-toggle .chev {
+.corr-pairs-toggle .chev,
+.cmp-lines-toggle .chev {
   flex: none;
+  width: 22px;
+  height: 22px;
+  padding: 3px;
+  border-radius: 50%;
+  background: var(--green-soft);
+  color: var(--green);
   transition: transform 0.15s ease;
 }
 
-.corr-pairs-toggle .chev.open {
+.corr-pairs-toggle .chev.open,
+.cmp-lines-toggle .chev.open {
   transform: rotate(90deg);
 }
 
-.corr-pairs-toggle span {
+.corr-pairs-toggle span,
+.cmp-lines-toggle span {
   flex: 1;
   min-width: 0;
 }
 
-.corr-pairs-toggle em {
-  font-style: normal;
+.corr-pairs-toggle em,
+.cmp-lines-toggle em {
+  flex: none;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--green-soft);
   color: var(--ink-3);
-  font-size: 12.5px;
+  font-style: normal;
+  font-size: 12px;
   font-weight: 500;
   white-space: nowrap;
 }
@@ -1981,7 +2179,18 @@ button {
   }
 
   .cmp-pickers {
-    grid-template-columns: 1fr;
+    flex-direction: column;
+  }
+
+  .qpick-field {
+    flex: 1 1 auto;
+    width: 100%;
+    max-width: none;
+  }
+
+  .qpick-menu {
+    width: 100%;
+    max-width: none;
   }
 
   .cmp {

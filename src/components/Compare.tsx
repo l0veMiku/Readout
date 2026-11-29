@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useId, useMemo, useState } from 'react';
 import type { Dataset, ProModeOptions, Question } from '../types.ts';
 import { PRO_MODE_OFF, TYPE_LABELS } from '../types.ts';
 import { canCompare, compareQuestions, formatTest } from '../lib/compare.ts';
@@ -8,6 +8,7 @@ import { GROUP_COLORS, dotIntervals, meanBars } from '../lib/charts.ts';
 import { sampleNote } from '../lib/stats.ts';
 import { ciDigits, formatCI, formatNumber, formatP, formatPct, formatPctCI, formatRange } from '../lib/text.ts';
 import { Chart } from './Chart.tsx';
+import { QuestionPicker, type QuestionPickerOption } from './QuestionPicker.tsx';
 
 export interface ComparisonPick {
   group: string;
@@ -61,6 +62,9 @@ export function ComparisonBody({ comparison, inReport, pro = PRO_MODE_OFF }: { c
   const block = inReport ? 'q-sec' : 'card';
   const H = inReport ? 'h3' : 'h2';
   const { groups, rows, mode, multi } = comparison;
+  const [detailOpen, setDetailOpen] = useState(false);
+  const linesId = useId();
+  const detailCount = rows.length * Math.max(0, groups.length - 1);
   const shown = groups.map((_, i) => i);
   const chartRows = mode === 'prop' ? rows.slice(0, 15) : rows;
   const medianRow = mode === 'mean' && rows[0].cells.some((c) => c.kind === 'mean' && c.median !== null);
@@ -120,11 +124,24 @@ export function ComparisonBody({ comparison, inReport, pro = PRO_MODE_OFF }: { c
         <H>结论</H>
         <p>{comparison.sentence}</p>
         {mode === 'prop' && rows.length > 0 && groups.length > 1 && (
-          <ul className="cmp-lines">
-            {rows.map((r) => (
-              <li key={r.name}>{r.sentence}</li>
-            ))}
-          </ul>
+          <>
+            {!inReport && (
+              <button type="button" className="cmp-lines-toggle" aria-expanded={detailOpen} aria-controls={linesId} onClick={() => setDetailOpen((v) => !v)}>
+                <svg className={`chev${detailOpen ? ' open' : ''}`} width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+                  <path d="M6 3.5 10.5 8 6 12.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+                <span>逐项差值与 95% 区间</span>
+                <em>{detailCount} 处比较</em>
+              </button>
+            )}
+            {(inReport || detailOpen) && (
+              <ul className="cmp-lines" id={linesId}>
+                {rows.map((r) => (
+                  <li key={r.name}>{r.sentence}</li>
+                ))}
+              </ul>
+            )}
+          </>
         )}
       </section>
 
@@ -194,43 +211,33 @@ export function ComparisonBody({ comparison, inReport, pro = PRO_MODE_OFF }: { c
 }
 
 export function ComparePage({ dataset, pick, notice, onSelect, comparison, pro = PRO_MODE_OFF }: { dataset: Dataset; pick: ComparisonPick | null; notice: string; onSelect: (pick: ComparisonPick) => void; comparison: Comparison | null; pro?: ProModeOptions }) {
-  const groupOptions = dataset.questions.filter((q) => q.included);
-
-  const label = (q: Question, role: 'group' | 'compare') => {
-    const tag = TYPE_LABELS[q.type];
-    if (role === 'group') return isGroupQuestion(q) && q.id !== pick?.compare ? `${q.title}（${tag}）` : `${q.title}（不可作为分组题）`;
-    if (q.id === pick?.group) return `${q.title}（已作为分组题）`;
-    return ['single', 'multi', 'scale', 'numeric'].includes(q.type) ? `${q.title}（${tag}）` : `${q.title}（开放题不可对比）`;
-  };
+  const groupOptions = dataset.questions.filter((q) => q.included && isGroupQuestion(q) && q.id !== pick?.compare);
+  const compareOptions = dataset.questions.filter(
+    (q) => q.included && q.id !== pick?.group && ['single', 'multi', 'scale', 'numeric'].includes(q.type),
+  );
+  const toOption = (q: Question): QuestionPickerOption => ({ id: q.id, title: q.title, typeLabel: TYPE_LABELS[q.type] });
 
   return (
     <div className="compare-wrap">
       <header className="work-head">
         <h1 className="page-title">交叉分析</h1>
         <div className="cmp-pickers">
-          <label>
-            <span>分组题</span>
-            <select value={pick?.group ?? ''} onChange={(e) => onSelect({ group: e.target.value, compare: pick?.compare ?? '' })}>
-              <option value="">选择一道单选题</option>
-              {groupOptions.map((q) => (
-                <option key={q.id} value={q.id} disabled={!isGroupQuestion(q) || q.id === pick?.compare}>
-                  {label(q, 'group')}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            <span>对比题</span>
-            <select value={pick?.compare ?? ''} onChange={(e) => onSelect({ group: pick?.group ?? '', compare: e.target.value })}>
-              <option value="">选择一道题</option>
-              {groupOptions.map((q) => (
-                <option key={q.id} value={q.id} disabled={q.id === pick?.group || !['single', 'multi', 'scale', 'numeric'].includes(q.type)}>
-                  {label(q, 'compare')}
-                </option>
-              ))}
-            </select>
-          </label>
+          <QuestionPicker
+            label="分组题"
+            placeholder="选择一道单选题"
+            value={pick?.group ?? ''}
+            options={groupOptions.map(toOption)}
+            onChange={(id) => onSelect({ group: id, compare: pick?.compare ?? '' })}
+          />
+          <QuestionPicker
+            label="对比题"
+            placeholder="选择一道题"
+            value={pick?.compare ?? ''}
+            options={compareOptions.map(toOption)}
+            onChange={(id) => onSelect({ group: pick?.group ?? '', compare: id })}
+          />
         </div>
+        <p className="cmp-picker-hint">分组题只列单选题；对比题支持单选、多选、量表和数值题。</p>
         {notice && <p className="alert">{notice}</p>}
         {comparison && (
           <p className="work-meta">
