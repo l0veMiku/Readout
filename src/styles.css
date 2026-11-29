@@ -2581,60 +2581,6 @@ button {
   gap: 8px;
 }
 
-.heat-scale {
-  position: relative;
-  width: 74px;
-  height: 160px;
-  touch-action: none;
-  cursor: ns-resize;
-  outline: none;
-}
-
-.heat-scale:focus-visible .heat-knob {
-  box-shadow: 0 0 0 3px var(--accent);
-}
-
-.heat-track {
-  position: absolute;
-  right: 6px;
-  top: 0;
-  bottom: 0;
-  width: 10px;
-  border-radius: 5px;
-  background: linear-gradient(to bottom, #b2182b, #f7f7f7, #2166ac);
-}
-
-.heat-knob {
-  position: absolute;
-  right: 0;
-  width: 22px;
-  height: 22px;
-  transform: translateY(-50%);
-  border: 2px solid var(--ink-2);
-  border-radius: 50%;
-  background: var(--surface);
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
-}
-
-.heat-scale.dragging .heat-knob {
-  border-color: var(--accent);
-}
-
-.heat-knob-label {
-  position: absolute;
-  right: 30px;
-  transform: translateY(-50%);
-  padding: 2px 6px;
-  border: 1px solid var(--line);
-  border-radius: 4px;
-  background: var(--surface);
-  color: var(--ink-2);
-  font-size: 11px;
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-}
-
-
 .schema-review {
   margin: 6px 0 0;
   border-left: 3px solid var(--accent);

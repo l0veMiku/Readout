@@ -71,7 +71,7 @@ export interface HeatResult {
 export function correlationHeatmap(labels: string[], matrix: (number | null)[][], cell = 40): HeatResult {
   const n = labels.length;
   const size = Math.max(24, Math.round(cell));
-  const right = 12;
+  const right = 64;
   const width = n * size + right + 8;
   const height = n * size + 30;
   const data: { value: [number, number, number]; label?: { color: string } }[] = [];
@@ -112,17 +112,22 @@ export function correlationHeatmap(labels: string[], matrix: (number | null)[][]
       visualMap: {
         min: -1,
         max: 1,
-        calculable: false,
-        show: false,
+        calculable: true,
+        show: true,
         orient: 'vertical',
         right: 0,
         top: 'center',
-        itemWidth: 12,
-        itemHeight: 120,
-        text: ['+1', '−1'],
+        itemWidth: 14,
+        itemHeight: 160,
+        handleIcon: 'circle',
+        handleSize: '90%',
+        handleStyle: { color: '#ffffff', borderColor: '#4a544e', borderWidth: 2 },
         textStyle: { color: AXIS, fontSize: 11 },
+        formatter: (value: number) => Number(value).toFixed(2),
         // RColorBrewer RdBu 的端点；0 为白，与 R corrplot / pheatmap 的相关矩阵一致。
         inRange: { color: ['#2166ac', '#f7f7f7', '#b2182b'] },
+        // 拖动圆点选区后，范围外的格子淡化，而不是直接消失。
+        outOfRange: { opacity: 0.12 },
       },
       series: [
         {
