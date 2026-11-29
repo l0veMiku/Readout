@@ -11,10 +11,10 @@
 </p>
 
 <p align="center">
-  <img src="docs/readout-report.png" alt="Readout 生成的示例报告封面" width="680">
+  <img src="docs/readout-analysis.png" alt="Readout 量表题统计图：分布、均值、95% 区间和选项表" width="680">
 </p>
 
-<p align="center"><sub>示例报告：128 份问卷，自动生成封面、摘要、目录和逐题分析。</sub></p>
+<p align="center"><sub>示例分析：量表题分布、均值、95% 区间、标准差与 Top-2 占比。</sub></p>
 
 **浏览器本地完成 · 无后端 · 无账号 · 默认不写问卷数据**
 
