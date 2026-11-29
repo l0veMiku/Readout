@@ -1,5 +1,6 @@
 import { Component } from 'react';
 import type { ReactNode } from 'react';
+import { isChunkLoadError } from '../lib/chunkError.ts';
 
 interface Props {
   children: ReactNode;
@@ -19,13 +20,24 @@ export class ErrorBoundary extends Component<Props, State> {
   render() {
     const { error } = this.state;
     if (!error) return this.props.children;
+    const staleChunk = isChunkLoadError(error);
     return (
       <section className="crash">
         <h1>这个视图出错了</h1>
-        <p>数据还在浏览器内存里，可以重试，或从顶部返回其他页面。</p>
+        <p>
+          {staleChunk
+            ? '页面引用的旧资源已被新版本替换，重新加载后会使用最新版本。'
+            : '数据还在浏览器内存里，可以重试，或从顶部返回其他页面。'}
+        </p>
         <pre>{error.message}</pre>
-        <button className="btn" onClick={() => this.setState({ error: null })}>
-          重试
+        <button
+          className="btn"
+          onClick={() => {
+            if (staleChunk) window.location.reload();
+            else this.setState({ error: null });
+          }}
+        >
+          {staleChunk ? '重新加载' : '重试'}
         </button>
       </section>
     );
