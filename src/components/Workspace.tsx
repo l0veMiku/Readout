@@ -298,7 +298,7 @@ export function Workspace({ dataset, stats, findings, title, onTitle, onChangeTy
       </main>
 
       {mergeFrom && (
-        <Modal title="合并为题组" onClose={() => setMergeFrom(null)}>
+        <Modal title="合并为题组" wide onClose={() => setMergeFrom(null)}>
           <MergeForm
             source={mergeFrom}
             candidates={included.filter((q) => q.id !== mergeFrom.id && !q.derived)}
@@ -317,7 +317,19 @@ export function Workspace({ dataset, stats, findings, title, onTitle, onChangeTy
 function MergeForm({ source, candidates, onCancel, onConfirm }: { source: Question; candidates: Question[]; onCancel: () => void; onConfirm: (ids: string[], title: string) => void }) {
   const [selected, setSelected] = useState<string[]>([source.id]);
   const [title, setTitle] = useState('');
+  const [query, setQuery] = useState('');
+  const term = query.trim().toLowerCase();
+  const shown = candidates.filter((q) => !term || q.title.toLowerCase().includes(term));
+  const allShownSelected = shown.length > 0 && shown.every((q) => selected.includes(q.id));
   const toggle = (id: string) => setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
+  const toggleAll = () => {
+    const ids = new Set(shown.map((q) => q.id));
+    setSelected((s) =>
+      allShownSelected
+        ? s.filter((id) => id === source.id || !ids.has(id))
+        : [...new Set([...s, ...shown.map((q) => q.id)])],
+    );
+  };
 
   return (
     <form
@@ -332,23 +344,35 @@ function MergeForm({ source, candidates, onCancel, onConfirm }: { source: Questi
         <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder={source.title} />
       </label>
       <div className="field">
-        <span>选择要并入的题目（至少 2 道）</span>
+        <div className="merge-field-head">
+          <span>选择要并入的题目（至少 2 道）</span>
+          <span className="merge-actions">
+            <button type="button" className="link" onClick={toggleAll} disabled={!shown.length}>
+              {allShownSelected ? '取消全选' : '全选'}
+            </button>
+            <span className="merge-count">已选 {selected.length} 道</span>
+          </span>
+        </div>
+        <input className="merge-search" type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="搜索题目" aria-label="搜索要合并的题目" />
         <div className="merge-list">
-          <label className="merge-item">
+          <label className="merge-item merge-source">
             <input type="checkbox" checked disabled />
-            <span>{source.title}</span>
-            <small>{TYPE_LABELS[source.type]}</small>
+            <span className="merge-title">{source.title}</span>
+            <small>
+              {TYPE_LABELS[source.type]} · 当前题
+            </small>
           </label>
-          {candidates.map((q) => (
-            <label key={q.id} className="merge-item">
+          {shown.map((q) => (
+            <label key={q.id} className={`merge-item${selected.includes(q.id) ? ' merge-selected' : ''}`}>
               <input type="checkbox" checked={selected.includes(q.id)} onChange={() => toggle(q.id)} />
-              <span>{q.title}</span>
+              <span className="merge-title">{q.title}</span>
               <small>
                 {TYPE_LABELS[q.type]}
                 {q.type !== 'scale' ? ' · 不参与信度' : ''}
               </small>
             </label>
           ))}
+          {shown.length === 0 && <p className="merge-empty">没有匹配的题目</p>}
         </div>
         {(() => {
           const chosen = [source, ...candidates.filter((q) => selected.includes(q.id))];

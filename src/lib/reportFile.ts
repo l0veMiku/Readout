@@ -7,6 +7,8 @@ const ILLEGAL = /[\\/:*?"<>|\u0000-\u001f]/g;
 const PAGE_CSS = `
 body { margin: 0; padding: 24px 16px 48px; background: var(--paper); }
 body > .page { margin: 0 auto; }
+.type-text, .type-caret { display: none !important; }
+.type-print { display: inline !important; }
 @media print {
   body { padding: 0; background: #fff; }
 }

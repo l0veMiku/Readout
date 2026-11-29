@@ -101,22 +101,15 @@ export function ComparisonBody({ comparison, inReport, pro = PRO_MODE_OFF }: { c
 
   const digits = (c: MeanCell) => ciDigits(c.mean);
   const notes = groups.filter((g) => sampleNote(g.n)).map((g) => `「${g.name}」${sampleNote(g.n)}`);
-  if (multi) notes.push(comparison.adjust ? '各选项分别检验，p 值已做多重比较校正。' : '各选项分别检验，未做多重比较校正。');
   if (comparison.medianPending) notes.push('各组中位数的 95% 区间还在后台计算，算完后补上。');
   if (comparison.omittedGroups) notes.push(`分组题共有 ${groups.length + comparison.omittedGroups} 类，只比较人数最多的 ${groups.length} 组；其余 ${comparison.omittedGroups} 组未纳入。`);
   if (shown.length < groups.length) notes.push(`图中只画人数最多的 8 组，表格列出全部。`);
   if (chartRows.length < rows.length) notes.push(`图中只画人数最多的 ${chartRows.length} 个选项，表格列出全部。`);
   if (comparison.adjust) notes.push(`${CORRECTION_LABELS[comparison.adjust.method]} 校正：共 ${comparison.adjust.m} 处比较；表中区间未校正，加粗按校正后 p < 0.05。`);
   if (comparison.rank) notes.push('秩检验比较的是分布而不是均值；表中的均值差与区间仍按 Welch 法给出。');
-  const withEffect = (test: TestResult) => {
-    const text = formatTest(test);
-    return pro.effectSize && test.effect !== null ? `${text}，Cramér's V = ${formatNumber(test.effect, 2)}` : text;
-  };
-  const tests = multi ? rows.flatMap((r) => (r.test ? [`「${r.name}」：${withEffect(r.test)}`] : [])) : comparison.test ? [withEffect(comparison.test)] : [];
-  if (comparison.rank?.overall) {
-    const o = comparison.rank.overall;
-    tests.push(`Kruskal–Wallis H = ${formatNumber(o.h, 2)}，df = ${o.df}，p = ${formatP(o.p)}，ε² = ${formatNumber(o.epsilon2, 3)}（整体秩检验）`);
-  }
+  const testRows = multi ? rows.flatMap((r) => (r.test ? [{ name: r.name, test: r.test }] : [])) : [];
+  const rank = comparison.rank?.overall;
+  const testMethod = (test: TestResult) => (test.method === 'fisher' ? 'Fisher 精确' : test.yates ? 'Pearson · Yates' : 'Pearson');
 
   return (
     <>
@@ -196,9 +189,55 @@ export function ComparisonBody({ comparison, inReport, pro = PRO_MODE_OFF }: { c
               </tbody>
             </table>
           </div>
-          {(tests.length > 0 || notes.length > 0) && (
+          {multi && testRows.length > 0 && (
+            <div className="cmp-tests">
+              <p className="cmp-tests-caption">
+                各选项分别检验{comparison.adjust ? `；p 值为 ${CORRECTION_LABELS[comparison.adjust.method]} 校正后` : '；未做多重比较校正'}
+                {testRows.some(({ test }) => test.unreliable) ? '；部分类别样本过少，Fisher 精确检验仅供参考' : ''}。
+              </p>
+              <div className="table-scroll">
+                <table className="cmp test-table">
+                  <thead>
+                    <tr>
+                      <th>选项</th>
+                      <th>检验</th>
+                      <th>统计量</th>
+                      <th>p</th>
+                      {pro.effectSize && <th>效应量</th>}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {testRows.map(({ name, test }) => (
+                      <tr key={name}>
+                        <td className="cmp-name">{name}</td>
+                        <td>{testMethod(test)}</td>
+                        <td>{test.method === 'fisher' ? '—' : `χ² ${formatNumber(test.statistic, 2)} · df ${test.df}`}</td>
+                        <td>
+                          {test.pAdjusted !== undefined ? (
+                            <>
+                              <b>{formatP(test.pAdjusted)}</b>
+                              <span className="ci">原 p {formatP(test.p)}</span>
+                            </>
+                          ) : (
+                            formatP(test.p)
+                          )}
+                        </td>
+                        {pro.effectSize && <td>{test.effect === null ? '—' : formatNumber(test.effect, 2)}</td>}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+          {!multi && comparison.test && <p className="cmp-single-test">整体分布检验：{formatTest(comparison.test)}</p>}
+          {rank && (
+            <p className="cmp-single-test">
+              整体秩检验：H = {formatNumber(rank.h, 2)}，df = {rank.df}，p = {formatP(rank.p)}，ε² = {formatNumber(rank.epsilon2, 3)}
+            </p>
+          )}
+          {notes.length > 0 && (
             <div className="cmp-notes">
-              {tests.length > 0 && <p>检验：{tests.join('；')}</p>}
               {notes.map((n) => (
                 <p key={n}>{n}</p>
               ))}

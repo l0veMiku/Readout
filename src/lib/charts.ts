@@ -12,12 +12,12 @@ export type ChartOption = echarts.ComposeOption<
   BarSeriesOption | LineSeriesOption | ScatterSeriesOption | GridComponentOption | LegendComponentOption | TooltipComponentOption | MarkLineComponentOption
 >;
 
-export const GROUP_COLORS = ['#1f5e46', '#a4442a', '#3d6fb0', '#8a6d1f', '#7a5ba6', '#2a7f8f', '#8c5a3c', '#5b6270'];
+export const GROUP_COLORS = ['#e4572e', '#2a7ae2', '#1f2933', '#8a6d3b', '#6b7280', '#5b7c99', '#b56b4a', '#9aa3ad'];
 
-const GREEN = '#1f5e46';
-const SOFT = '#a9c2b4';
-const AXIS = '#8a857b';
-const GRID = '#e6dfcf';
+const HIGHLIGHT = '#e4572e';
+const MUTED = '#d9dee4';
+const AXIS = '#6b7280';
+const GRID = '#e5e7eb';
 
 export interface BarRow {
   name: string;
@@ -26,7 +26,7 @@ export interface BarRow {
   ci?: { lower: number; upper: number } | null;
 }
 
-const WHISKER = '#3a453f';
+const WHISKER = '#1f2933';
 const NO_TIP = { silent: true, tooltip: { show: false }, emphasis: { disabled: true } } as const;
 
 // 误差条是两段堆叠的细条：下限以下透明、区间段可见，占比标签贴在区间上限外侧。
@@ -53,7 +53,7 @@ function whisker(data: BarRow[], horizontal: boolean): BarSeriesOption[] {
       label: {
         show: true,
         position: horizontal ? 'right' : 'top',
-        color: '#4a544e',
+        color: '#4b5563',
         fontSize: 12,
         formatter: (p: { dataIndex: number }) => `${(data[p.dataIndex].pct * 100).toFixed(horizontal ? 1 : 0)}%`,
       },
@@ -64,7 +64,7 @@ function whisker(data: BarRow[], horizontal: boolean): BarSeriesOption[] {
 
 const tooltip = (total: number): TooltipComponentOption => ({
   trigger: 'axis',
-  axisPointer: { type: 'shadow', shadowStyle: { color: 'rgba(31, 94, 70, 0.08)' } },
+  axisPointer: { type: 'shadow', shadowStyle: { color: 'rgba(228, 87, 46, 0.07)' } },
   formatter: (params) => {
     const list = Array.isArray(params) ? params : [params];
     const p = list.find((x) => (x.data as { pct?: number }).pct !== undefined) ?? list[0];
@@ -100,7 +100,7 @@ export function horizontalBars(rows: BarRow[]): { option: ChartOption; height: n
         data: data.map((r) => r.name),
         axisLine: { show: false },
         axisTick: { show: false },
-        axisLabel: { color: '#1d2621', fontSize: 13, width: 180, overflow: 'truncate' },
+        axisLabel: { color: '#1f2933', fontSize: 13, width: 180, overflow: 'truncate' },
       },
       series: [
         {
@@ -108,7 +108,7 @@ export function horizontalBars(rows: BarRow[]): { option: ChartOption; height: n
           data: data.map((r, i) => ({
             value: r.count,
             pct: r.pct,
-            itemStyle: { color: i === data.length - 1 ? GREEN : SOFT, borderRadius: [0, 3, 3, 0] },
+            itemStyle: { color: i === data.length - 1 ? HIGHLIGHT : MUTED, borderRadius: 0 },
           })),
           barMaxWidth: 22,
         },
@@ -143,7 +143,7 @@ export function verticalBars(rows: BarRow[], opts: { mean?: number | null; rotat
         data: rows.map((r) => r.name),
         axisLine: { lineStyle: { color: AXIS } },
         axisTick: { show: false },
-        axisLabel: { color: '#1d2621', fontSize: 12, rotate: opts.rotate ? 30 : 0, interval: 0 },
+        axisLabel: { color: '#1f2933', fontSize: 12, rotate: opts.rotate ? 30 : 0, interval: 0 },
       },
       yAxis: { type: 'value', splitLine: { lineStyle: { color: GRID } }, axisLabel: { color: AXIS } },
       series: [
@@ -152,18 +152,18 @@ export function verticalBars(rows: BarRow[], opts: { mean?: number | null; rotat
           data: rows.map((r, i) => ({
             value: r.count,
             pct: r.pct,
-            itemStyle: { color: i === highlight ? GREEN : SOFT, borderRadius: [3, 3, 0, 0] },
+            itemStyle: { color: i === highlight ? HIGHLIGHT : MUTED, borderRadius: 0 },
             label: { show: !r.ci },
           })),
           barMaxWidth: 46,
-          label: { show: true, position: 'top', color: '#4a544e', fontSize: 12, formatter: (p) => `${((p.data as BarRow).pct * 100).toFixed(0)}%` },
+          label: { show: true, position: 'top', color: '#4b5563', fontSize: 12, formatter: (p) => `${((p.data as BarRow).pct * 100).toFixed(0)}%` },
           markLine: meanIndex === null
             ? undefined
             : {
                 silent: true,
                 symbol: 'none',
-                lineStyle: { color: '#a4442a', type: 'dashed', width: 1.5 },
-                label: { color: '#a4442a', fontSize: 12, rotate: 0, position: 'end', distance: 13, formatter: `均值 ${mean!.toFixed(2)}` },
+                lineStyle: { color: '#e4572e', type: 'dashed', width: 1.5 },
+                label: { color: '#e4572e', fontSize: 12, rotate: 0, position: 'end', distance: 13, formatter: `均值 ${mean!.toFixed(2)}` },
                 data: [{ xAxis: meanIndex }],
               },
         },
@@ -207,13 +207,13 @@ export function meanBars(rows: { name: string; value: number; ci: { lower: numbe
         inverse: true,
         axisLine: { show: false },
         axisTick: { show: false },
-        axisLabel: { color: '#1d2621', fontSize: 12, interval: 0, width: 180, overflow: 'truncate' },
+        axisLabel: { color: '#1f2933', fontSize: 12, interval: 0, width: 180, overflow: 'truncate' },
       },
       series: [
         {
           type: 'scatter' as const,
           symbolSize: 8,
-          itemStyle: { color: GREEN },
+          itemStyle: { color: HIGHLIGHT },
           data: rows.map((r) => ({ value: [r.value, r.name] })),
         },
         ...rows.flatMap((r) =>
@@ -226,7 +226,7 @@ export function meanBars(rows: { name: string; value: number; ci: { lower: numbe
                     [r.ci.upper, r.name],
                   ],
                   symbol: 'none',
-                  lineStyle: { color: '#7d8a82', width: 1.5, type: 'dashed' as const },
+                  lineStyle: { color: '#9aa3ad', width: 1.5, type: 'dashed' as const },
                   silent: true,
                 },
               ]
@@ -283,7 +283,7 @@ export function dotIntervals(series: DotSeries[], rowLabels: string[], pct: bool
         itemHeight: 12,
         itemGap: 14,
         data: series.map((s, g) => ({ name: s.name, icon: SYMBOLS[g % SYMBOLS.length] })),
-        textStyle: { color: '#1d2621', fontSize: 12.5 },
+        textStyle: { color: '#1f2933', fontSize: 12.5 },
       },
       tooltip: {
         trigger: 'item',
@@ -309,7 +309,7 @@ export function dotIntervals(series: DotSeries[], rowLabels: string[], pct: bool
         min: -0.5,
         max: rowLabels.length - 0.5,
         inverse: true,
-        axisLabel: { color: '#1d2621', fontSize: 12, margin: 8, interval: 0, formatter: (v: number) => (Number.isInteger(v) ? (rowLabels[v] ?? '') : '') },
+        axisLabel: { color: '#1f2933', fontSize: 12, margin: 8, interval: 0, formatter: (v: number) => (Number.isInteger(v) ? (rowLabels[v] ?? '') : '') },
         axisTick: { show: false },
         splitLine: { show: false },
       },
@@ -323,6 +323,7 @@ export function dotIntervals(series: DotSeries[], rowLabels: string[], pct: bool
             type: 'line',
             name: s.name,
             data: s.points.flatMap((p) => (p.lower === null || p.upper === null ? [] : [[p.lower, p.row + offset(g)], [p.upper, p.row + offset(g)], ['-', '-']])),
+            itemStyle: { color },
             lineStyle: { color, width: 2, type: dash ?? 'solid', cap: 'round' },
             symbol: 'none',
             z: 2,
@@ -331,7 +332,7 @@ export function dotIntervals(series: DotSeries[], rowLabels: string[], pct: bool
           {
             type: 'scatter',
             name: s.name,
-            itemStyle: { color, borderColor: '#fcfaf5', borderWidth: 1.5 },
+            itemStyle: { color, borderColor: '#ffffff', borderWidth: 1.5 },
             symbol,
             symbolSize: symbol === 'rect' || symbol === 'roundRect' ? 9 : 10,
             emphasis: { focus: 'series', scale: 1.5 },

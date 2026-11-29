@@ -102,6 +102,11 @@ export default function App() {
     else location.hash = hash;
   };
 
+  // 切换页面总是从顶部开始；诊断页的「查看」随后会滚到目标卡片。
+  useEffect(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+  }, [view]);
+
   // 诊断页的「查看」：回到工作台对应卡片并高亮短暂一下。
   const jumpToCard = (index: number) => {
     setPendingJump(index);
@@ -426,11 +431,15 @@ export default function App() {
   return (
     <>
       {showWorkspace || showCompare || showCorrelation || showDiagnostics || showReport ? (
-        <header className="topbar">
+        <header className={`topbar${showReport ? ' report-topbar' : ''}`}>
           {showReport ? (
-            <button className="btn" onClick={() => go('workspace')}>
-              ← 返回工作台
-            </button>
+            <div className="report-masthead">
+              <button type="button" className="link report-back" onClick={() => go('workspace')}>
+                ← 返回工作台
+              </button>
+              <span className="report-masthead-title">Readout</span>
+              <span className="report-masthead-sub">问卷分析报告</span>
+            </div>
           ) : (
             <>
               <Brand onClick={() => go('home')} />

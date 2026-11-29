@@ -12,10 +12,10 @@ interface HomeProps {
 export function Logo({ size = 28 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true">
-      <rect width="32" height="32" rx="7" fill="#1f5e46" />
-      <rect x="7" y="16" width="4" height="9" rx="1" fill="#f4efe6" />
-      <rect x="14" y="11" width="4" height="14" rx="1" fill="#f4efe6" />
-      <rect x="21" y="7" width="4" height="18" rx="1" fill="#f4efe6" />
+      <rect width="32" height="32" rx="4" fill="#1f2933" />
+      <rect x="7" y="16" width="4" height="9" rx="0" fill="#ffffff" />
+      <rect x="14" y="11" width="4" height="14" rx="0" fill="#ffffff" />
+      <rect x="21" y="7" width="4" height="18" rx="0" fill="#ffffff" />
     </svg>
   );
 }

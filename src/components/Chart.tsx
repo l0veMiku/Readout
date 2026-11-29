@@ -28,7 +28,18 @@ export function Chart({ option, height, width }: { option: ChartOption; height: 
   }, []);
 
   useEffect(() => {
-    chart.current?.setOption(option, true);
+    const inReport = !!ref.current?.closest('.page');
+    const themed = {
+      ...option,
+      textStyle: {
+        fontFamily: inReport
+          ? '"Noto Serif CJK SC", "Noto Serif SC", "Source Han Serif SC", "Songti SC", Georgia, serif'
+          : 'Inter, "Noto Sans CJK SC", "PingFang SC", system-ui, sans-serif',
+        color: inReport ? '#111111' : '#1f2933',
+        ...(option as { textStyle?: Record<string, unknown> }).textStyle,
+      },
+    } as ChartOption;
+    chart.current?.setOption(themed, true);
   }, [option]);
 
   return <div ref={ref} className="chart" style={{ height, ...(width ? { width } : {}) }} />;

@@ -31,6 +31,15 @@ function Row({ checked, onToggle, title, why, children }: RowProps) {
   );
 }
 
+const PRO_MODE_ALL: ProModeOptions = {
+  ...PRO_MODE_ON,
+  spearman: true,
+  rankTest: true,
+  scoreForms: true,
+  factorCheck: true,
+  continuity: true,
+};
+
 // 专业模式面板：开关 + A 档 + B 档，每一项都能展开看“为什么用 / 什么时候不该用”。
 // bare 用于弹窗里：不再套一层卡片边框，宽度跟随弹窗。
 export function ProModePanel({ pro, onChange, bare }: { pro: ProModeOptions; onChange: (next: ProModeOptions) => void; bare?: boolean }) {
@@ -51,6 +60,18 @@ export function ProModePanel({ pro, onChange, bare }: { pro: ProModeOptions; onC
           <span>专业模式</span>
         </label>
       </header>
+      <div className="pro-bulk">
+        <span>{pro.on ? 'A / B 档选项' : '尚未开启'}</span>
+        <div>
+          <button type="button" className="link" onClick={() => onChange(PRO_MODE_ALL)}>
+            全选
+          </button>
+          <button type="button" className="link" onClick={() => onChange(PRO_MODE_OFF)}>
+            清空
+          </button>
+        </div>
+      </div>
+      {!pro.on && <p className="hint pro-hint">打开后可选择多重比较校正、效应量、三线表、秩检验等；这些选项只影响报告口径，不会修改原始数据。</p>}
       {pro.on && (
         <div className="pro-groups">
           <details className="pro-group" open>

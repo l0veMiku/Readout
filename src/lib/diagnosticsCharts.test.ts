@@ -25,9 +25,9 @@ test('heatmap keeps square-ish cells, skips the diagonal and grows with variable
   assert.deepEqual(xAxis.data, ['1', '2']);
   const bigSeries = big.option.series as unknown as { label: { show: boolean } }[];
   assert.equal(bigSeries[0].label.show, true);
-  // R 常用的 RdBu：负蓝、0 白、正红；格子带白边
+  // 学术蓝–白–图表橙：负相关蓝、0 白、正相关橙；格子带白边
   const visualMap = small.option.visualMap as unknown as { inRange: { color: string[] } };
-  assert.deepEqual(visualMap.inRange.color, ['#2166ac', '#f7f7f7', '#b2182b']);
+  assert.deepEqual(visualMap.inRange.color, ['#2a7ae2', '#f7f7f7', '#e4572e']);
   const styled = small.option.series as unknown as { itemStyle: { borderColor: string; borderWidth: number } }[];
   assert.equal(styled[0].itemStyle.borderColor, '#ffffff');
   assert.equal(styled[0].itemStyle.borderWidth, 1);

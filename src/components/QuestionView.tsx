@@ -255,53 +255,55 @@ export function GroupBody({ questions, stats, reliability: rel, onToggleReversed
       )}
       {rows.some(({ stat }) => sampleNote(stat.n)) && <p className="sample-note">部分子项的有效回答不足 30 条，均值和区间较宽。</p>}
       {rel && <ReliabilityLine rel={rel} anyReversed={anyReversed} extras={extras} />}
-      <table className="dist group-table">
-        <thead>
-          <tr>
-            <th>子项</th>
-            <th>有效回答</th>
-            <th>概况</th>
-            {rel && (
-              <>
-                <th className="num">校正后项总相关</th>
-                <th className="num">删除该项后的 α</th>
-              </>
-            )}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map(({ q, stat }) => {
-            const item = itemResults.get(q.id);
-            return (
-              <tr key={q.id}>
-                <td>
-                  {q.subTitle ?? q.title}
-                  <span className="group-type">{TYPE_LABELS[q.type]}</span>
-                  {q.reversed && <span className="group-type">反向计分</span>}
-                  {item && onToggleReversed && (
-                    <span className="reverse-tools">
-                      <button className="link" onClick={() => onToggleReversed(q.id)}>
-                        {q.reversed ? '取消反向' : '标为反向'}
-                      </button>
-                      {!q.reversed && item.citc !== null && item.citc < 0 && suggestedReversed.has(q.id) && (
-                        <span className="reverse-hint">翻转后 α 会提高，可能是反向计分题</span>
-                      )}
-                    </span>
+      <div className="table-scroll">
+        <table className="dist group-table">
+          <thead>
+            <tr>
+              <th>子项</th>
+              <th>有效回答</th>
+              <th>概况</th>
+              {rel && (
+                <>
+                  <th className="num">校正后项总相关</th>
+                  <th className="num">删除该项后的 α</th>
+                </>
+              )}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map(({ q, stat }) => {
+              const item = itemResults.get(q.id);
+              return (
+                <tr key={q.id}>
+                  <td>
+                    {q.subTitle ?? q.title}
+                    <span className="group-type">{TYPE_LABELS[q.type]}</span>
+                    {q.reversed && <span className="group-type">反向计分</span>}
+                    {item && onToggleReversed && (
+                      <span className="reverse-tools">
+                        <button className="link" onClick={() => onToggleReversed(q.id)}>
+                          {q.reversed ? '取消反向' : '标为反向'}
+                        </button>
+                        {!q.reversed && item.citc !== null && item.citc < 0 && suggestedReversed.has(q.id) && (
+                          <span className="reverse-hint">翻转后 α 会提高，可能是反向计分题</span>
+                        )}
+                      </span>
+                    )}
+                  </td>
+                  <td>{stat.n}</td>
+                  <td>{groupStatText(stat)}</td>
+                  {rel && (
+                    <>
+                      <td className="num">{item ? three(item.citc) : '—'}</td>
+                      <td className="num">{item ? three(item.alphaIfDeleted) : '—'}</td>
+                    </>
                   )}
-                </td>
-                <td>{stat.n}</td>
-                <td>{groupStatText(stat)}</td>
-                {rel && (
-                  <>
-                    <td className="num">{item ? three(item.citc) : '—'}</td>
-                    <td className="num">{item ? three(item.alphaIfDeleted) : '—'}</td>
-                  </>
-                )}
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
     </>
   );
 }
@@ -401,7 +403,7 @@ export function GroupCard({ index, group, questions, stats, reliability, onToggl
   const types = new Set(questions.map((q) => q.type));
   const shared = types.size === 1 ? questions[0].type : '';
   return (
-    <article className="card" id={`card-${index}`}>
+    <article className="card question-card" id={`card-${index}`}>
       <header className="card-head">
         <h3>
           <span className="qno">{index + 1}</span>
@@ -634,7 +636,7 @@ interface CardProps {
 
 export function QuestionCard({ index, question, stat, onChangeType, onIgnore, onMerge, locked, onRemove, note, showDistribution, showMissingRate, children }: CardProps) {
   return (
-    <article className="card" id={`card-${index}`}>
+    <article className="card question-card" id={`card-${index}`}>
       <header className="card-head">
         <h3>
           <span className="qno">{index + 1}</span>

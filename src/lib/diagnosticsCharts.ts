@@ -9,9 +9,9 @@ import { escapeHtml } from './text.ts';
 // 这样主包不必为首屏背箱线图/热图（静态引入也做不到，模块需要在打开诊断页时才注册）。
 echarts.use([BoxplotChart, HeatmapChart, GridComponent, TooltipComponent, VisualMapComponent, SVGRenderer]);
 
-const AXIS = '#8a857b';
-const GRID = '#e6dfcf';
-const GREEN = '#1f5e46';
+const AXIS = '#6b7280';
+const GRID = '#e5e7eb';
+const HIGHLIGHT = '#e4572e';
 
 export interface BoxRow {
   name: string;
@@ -43,14 +43,14 @@ export function boxplots(rows: BoxRow[]): { option: ChartOption; height: number 
         type: 'category',
         data: labels,
         inverse: true,
-        axisLabel: { color: '#1d2621', fontSize: 12.5, width: 170, overflow: 'truncate', margin: 8 },
+        axisLabel: { color: '#1f2933', fontSize: 12.5, width: 170, overflow: 'truncate', margin: 8 },
         axisTick: { show: false },
       },
       series: [
         {
           type: 'boxplot',
           data: rows.map((r) => [r.min, r.q1, r.median, r.q3, r.max]),
-          itemStyle: { color: GREEN, borderColor: GREEN },
+          itemStyle: { color: HIGHLIGHT, borderColor: HIGHLIGHT },
           boxWidth: ['25%', '55%'],
         },
       ],
@@ -77,7 +77,7 @@ export function correlationHeatmap(labels: string[], matrix: (number | null)[][]
   const data: { value: [number, number, number]; label?: { color: string } }[] = [];
   matrix.forEach((row, i) => row.forEach((v, j) => {
     if (i === j || v === null) return;
-    data.push({ value: [j, i, v], label: { color: Math.abs(v) > 0.55 ? '#ffffff' : '#1d2621' } });
+    data.push({ value: [j, i, v], label: { color: Math.abs(v) > 0.55 ? '#ffffff' : '#1f2933' } });
   }));
   const index = { formatter: (_value: string, i: number) => String(i + 1) };
   return {
@@ -121,11 +121,11 @@ export function correlationHeatmap(labels: string[], matrix: (number | null)[][]
         itemHeight: 160,
         handleIcon: 'circle',
         handleSize: '90%',
-        handleStyle: { color: '#ffffff', borderColor: '#4a544e', borderWidth: 2 },
+        handleStyle: { color: '#ffffff', borderColor: '#1f2933', borderWidth: 2 },
         textStyle: { color: AXIS, fontSize: 11 },
         formatter: (value: number) => Number(value).toFixed(2),
-        // RColorBrewer RdBu 的端点；0 为白，与 R corrplot / pheatmap 的相关矩阵一致。
-        inRange: { color: ['#2166ac', '#f7f7f7', '#b2182b'] },
+        // 负相关用学术蓝、0 为白、正相关用图表橙；与页面唯一的两种强调色一致。
+        inRange: { color: ['#2a7ae2', '#f7f7f7', '#e4572e'] },
         // 拖动圆点选区后，范围外的格子淡化，而不是直接消失。
         outOfRange: { opacity: 0.12 },
       },
@@ -143,7 +143,7 @@ export function correlationHeatmap(labels: string[], matrix: (number | null)[][]
               return item.data.value[2].toFixed(2);
             },
           },
-          emphasis: { itemStyle: { shadowBlur: 6, shadowColor: 'rgba(0,0,0,0.25)' } },
+          emphasis: { itemStyle: { shadowBlur: 0 } },
         },
       ],
     } as ChartOption,

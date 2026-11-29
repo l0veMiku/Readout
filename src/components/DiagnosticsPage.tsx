@@ -98,7 +98,7 @@ export function DiagnosticsPage({ dataset, items, rows, diagnostics, corr, pro, 
   }, [corr]);
 
   return (
-    <div className="compare-wrap">
+    <div className="compare-wrap diagnostics-main">
       <header className="work-head">
         <h1 className="page-title">数据诊断</h1>
         {dataset.excludeUnfinished && <p className="work-meta">已排除 Finished=0 的未完成答卷。</p>}

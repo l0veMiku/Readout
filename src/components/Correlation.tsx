@@ -239,7 +239,7 @@ export function CorrelationPage({
         )}
       </aside>
 
-      <main className="work-main">
+      <main className="work-main correlation-main">
         <header className="work-head corr-head">
           <button className="btn small nav-toggle" onClick={() => setNavOpen((v) => !v)}>
             题目目录

@@ -1,4 +1,4 @@
-import { memo } from 'react';
+import { memo, useEffect, useState } from 'react';
 import type { AIResult, Dataset, ProModeOptions } from '../types.ts';
 import { TYPE_LABELS } from '../types.ts';
 import type { Stat } from '../lib/stats.ts';
@@ -87,6 +87,42 @@ const QuestionSections = memo(function QuestionSections({ dataset, stats, reliab
   );
 });
 
+function ReportTitle({ title }: { title: string }) {
+  const text = title.trim() || '未命名报告';
+  const chars = Array.from(text);
+  const [count, setCount] = useState(() => {
+    if (typeof window === 'undefined') return chars.length;
+    return window.matchMedia('(prefers-reduced-motion: reduce)').matches ? chars.length : 0;
+  });
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setCount(chars.length);
+      return;
+    }
+    setCount(0);
+    const delay = Math.max(18, Math.min(58, Math.round(900 / Math.max(1, chars.length))));
+    const timer = window.setInterval(() => {
+      setCount((n) => {
+        if (n >= chars.length) {
+          window.clearInterval(timer);
+          return n;
+        }
+        return n + 1;
+      });
+    }, delay);
+    return () => window.clearInterval(timer);
+  }, [text]);
+
+  return (
+    <h1 className="cover-title" aria-label={text}>
+      <span className="type-text" aria-hidden="true">{chars.slice(0, count).join('')}</span>
+      {count < chars.length && <span className="type-caret" aria-hidden="true" />}
+      <span className="type-print" aria-hidden="true">{text}</span>
+    </h1>
+  );
+}
+
 interface ReportProps {
   correlation: Correlation | null;
   comparison: Comparison | null;
@@ -156,41 +192,38 @@ export function Report({ correlation, comparison, dataset, stats, findings, titl
     .filter(([, n]) => n !== 0)
     .map(([k, n]) => `${k} ${n} 道`);
   if (scoreCount > 0) kinds.push(`维度得分 ${scoreCount} 个`);
+  const tocSections = [
+    ...(pro.on && diagnostics ? [{ id: 'r-overview', label: '专业指标总览' }] : []),
+    ...(pro.on && (pro.missingTable || pro.distribution) ? [{ id: 'r-quality', label: '数据质量' }] : []),
+    { id: 'r-questions', label: '逐题分析' },
+    ...(comparison ? [{ id: 'r-comparison', label: '交叉分析' }] : []),
+    ...(correlation ? [{ id: 'r-correlation', label: '相关分析' }] : []),
+    { id: 'r-methods', label: '方法说明' },
+  ];
+  const keywords = ['问卷分析', '描述统计', '95% 置信区间', ...(comparison ? ['交叉分析'] : []), ...(correlation ? ['相关分析'] : []), ...(usedAI.length ? ['开放题归纳'] : [])];
 
   return (
     <article className={`page${pro.apaTables ? ' apa' : ''}`}>
       <section className="cover">
         <p className="cover-label">
-          问卷分析报告
+          Readout · 问卷分析报告
           {pro.on && <span className="pro-badge">专业模式</span>}
         </p>
-        <h1>{title || '未命名报告'}</h1>
-        <dl className="cover-meta">
-          <div>
-            <dt>数据文件</dt>
-            <dd>{dataset.fileName}</dd>
-          </div>
-          <div>
-            <dt>样本</dt>
-            <dd>
-              {validRowCount(dataset, rows)} 份有效（共 {dataset.rows.length} 份{cleaning && cleaning.excluded > 0 ? `，剔除 ${cleaning.excluded} 份` : ''}）
-            </dd>
-          </div>
-          <div>
-            <dt>纳入题目</dt>
-            <dd>
-              {included.length} 道{scoreCount > 0 ? `（含 ${scoreCount} 个维度得分）` : ''}
-            </dd>
-          </div>
-          <div>
-            <dt>生成时间</dt>
-            <dd>{formatDateTime(dataset.importedAt)}</dd>
-          </div>
-        </dl>
-        <p className="cover-foot">由 Readout · 问卷读数 生成</p>
+        <ReportTitle title={title} />
+        <p className="cover-authors">
+          Readout 分析引擎<sup>1</sup>
+        </p>
+        <p className="cover-affiliation">
+          <sup>1</sup>本地浏览器分析 · 数据文件：{dataset.fileName}
+        </p>
+        <p className="cover-date">{formatDateTime(dataset.importedAt)}</p>
+        <p className="cover-stats">
+          有效样本 {validRowCount(dataset, rows)} 份（共 {dataset.rows.length} 份{cleaning && cleaning.excluded > 0 ? `，剔除 ${cleaning.excluded} 份` : ''}） · 纳入 {included.length} 道题
+          {scoreCount > 0 ? `（含 ${scoreCount} 个维度得分）` : ''}
+        </p>
       </section>
 
-      <section className="r-sec">
+      <section className="r-sec abstract" id="abstract">
         <h2>摘要</h2>
         {cleaning && <p className="r-note">{cleaningSentence(cleaning)}</p>}
         {findings.length ? (
@@ -205,10 +238,36 @@ export function Report({ correlation, comparison, dataset, stats, findings, titl
         <p className="r-note">
           本报告共纳入 {included.length} 道题（{kinds.join('、')}）。
         </p>
+        <p className="abstract-keywords">
+          <strong>关键词：</strong>
+          {keywords.join(' · ')}
+        </p>
       </section>
 
+      <nav className="toc" aria-label="目录">
+        <p className="toc-label">目录</p>
+        <ol>
+          {tocSections.map((s, i) => (
+            <li key={s.id}>
+              <span className="toc-num">{i + 1}</span>
+              <a
+                className="toc-name"
+                href={`#${s.id}`}
+                onClick={(e) => {
+                  e.preventDefault();
+                  document.getElementById(s.id)?.scrollIntoView({ block: 'start' });
+                }}
+              >
+                {s.label}
+              </a>
+              <span className="toc-leader" aria-hidden="true" />
+            </li>
+          ))}
+        </ol>
+      </nav>
+
       {pro.on && diagnostics && (
-        <section className="r-sec">
+        <section className="r-sec" id="r-overview">
           <h2>专业指标总览</h2>
           <div className="table-scroll">
             <table className="dist">
@@ -323,13 +382,13 @@ export function Report({ correlation, comparison, dataset, stats, findings, titl
         </section>
       )}
 
-      <section className="r-sec">
+      <section className="r-sec questions" id="r-questions">
         <h2>逐题分析</h2>
         <QuestionSections dataset={dataset} stats={stats} reliabilities={reliabilities} extras={extras} aiResults={aiResults} apaTables={pro.apaTables} />
       </section>
 
       {comparison && (
-        <section className="r-sec">
+        <section className="r-sec" id="r-comparison">
           <h2>交叉分析</h2>
           <p className="cmp-caption">
             按「{comparison.groupTitle}」分组，比较各组的「{comparison.compareTitle}」：共 {comparison.n} 条记录同时有效回答了这两道题，分成 {comparison.groups.length} 组。
@@ -339,13 +398,13 @@ export function Report({ correlation, comparison, dataset, stats, findings, titl
       )}
 
       {correlation && (
-        <section className="r-sec">
+        <section className="r-sec" id="r-correlation">
           <h2>相关分析</h2>
           <MemoCorrBody corr={correlation} inReport />
         </section>
       )}
 
-      <section className="r-sec methods">
+      <section className="r-sec methods" id="r-methods">
         <h2>方法说明</h2>
         <dl>
           <dt>数据来源</dt>
