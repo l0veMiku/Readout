@@ -2592,3 +2592,45 @@ button {
   background: linear-gradient(to bottom, #b2182b, #f7f7f7, #2166ac) right / 10px 100% no-repeat;
   border-radius: 2px;
 }
+
+
+.schema-review {
+  margin: 6px 0 0;
+  border-left: 3px solid var(--accent);
+  background: var(--surface);
+  padding: 6px 10px;
+  font-size: 12px;
+}
+
+.schema-review summary {
+  cursor: pointer;
+  color: var(--ink-2);
+}
+
+.schema-review ul {
+  list-style: none;
+  margin: 6px 0;
+  padding: 0;
+}
+
+.schema-review li {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  padding: 2px 0;
+}
+
+.schema-evidence {
+  color: var(--ink-3);
+}
+
+.schema-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.unfinished-toggle {
+  align-self: center;
+  font-size: 12px;
+  color: var(--ink-2);
+}

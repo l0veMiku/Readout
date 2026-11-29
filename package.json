@@ -12,7 +12,9 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "test": "node --test",
-    "gen:demo": "node scripts/gen-demo.mjs"
+    "gen:demo": "node scripts/gen-demo.mjs",
+    "test:e2e": "playwright test",
+    "bench:20k": "node scripts/bench-20k.mjs"
   },
   "dependencies": {
     "@e965/xlsx": "0.20.3",
@@ -24,6 +26,7 @@
     "react-dom": "19.3.1"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.1",
     "@types/node": "26.6.11",
     "@types/papaparse": "5.5.2",
     "@types/react": "19.3.3",

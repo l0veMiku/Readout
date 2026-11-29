@@ -8,3 +8,10 @@
 | tencent-multi.csv | 腾讯 `题:子项` 1/空 + `[选项填空]` | 三个选项列合成一道多选；建议列按开放题 |
 | qualtrics-matrix.csv | `Q5_1..Q5_4` + `NA` + `_TEXT` | 矩阵合成题组；NA 计缺失；文本列不进入选项 |
 | forms-scale.csv | `Timestamp` + 单列 1–5 + 开放评论 | 单列量表低置信；评论按开放题 |
+
+变体文件用于回归系统列顺序、空选项、`Finished=0` 和分支列：
+
+- `wjx-system-variant.csv`：系统列顺序改变 + 一个全空选项列
+- `tencent-multi-variant.csv`：系统列顺序改变 + 空选项
+- `qualtrics-matrix-variant.csv`：2 个子项的矩阵 + 未完成答卷
+- `forms-branch-variant.csv`：两个非空同名分支列

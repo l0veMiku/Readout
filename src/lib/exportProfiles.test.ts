@@ -6,6 +6,7 @@ import { detectProfile, EXPORT_PROFILES } from './exportProfiles.ts';
 import { withUserSchema } from './schemaInference.ts';
 import { applyQuestionMap, parseQualtricsQuestions, splitSurveyFiles } from './qualtricsMap.ts';
 import { computeStat } from './stats.ts';
+import { analysisRows } from './cleaning.ts';
 
 function fixture(name: string) {
   const text = readFileSync(new URL(`../../fixtures/surveys/${name}`, import.meta.url), 'utf8').replace(/^\ufeff/, '');
@@ -109,4 +110,27 @@ test('multi-file selection finds the data and the Qualtrics mapping', () => {
   const other = { name: 'other.csv', size: 50 };
   assert.deepEqual(splitSurveyFiles([data, other]), { data, mapping: other, extra: [] });
   assert.deepEqual(splitSurveyFiles([data]), { data, mapping: null, extra: [] });
+});
+
+
+test('platform variants keep the same structure', () => {
+  const wjx = fixture('wjx-system-variant.csv');
+  assert.equal(wjx.format?.id, 'wjx');
+  assert.equal(wjx.questions.find((q) => q.rawTitle.includes('第2题'))?.type, 'multi');
+  assert.equal(wjx.questions.find((q) => q.rawTitle === '序号')?.type, 'meta');
+
+  const tencent = fixture('tencent-multi-variant.csv');
+  assert.equal(tencent.format?.id, 'tencent');
+  assert.equal(tencent.questions.find((q) => q.rawTitle.includes('满意之处'))?.type, 'multi');
+
+  const qualtrics = fixture('qualtrics-matrix-variant.csv');
+  assert.equal(qualtrics.format?.id, 'qualtrics');
+  assert.equal(qualtrics.groups.find((g) => g.title === 'Q5')?.questionIds.length, 2);
+  const withoutUnfinished = analysisRows({ ...qualtrics, excludeUnfinished: true });
+  assert.equal(withoutUnfinished.length, 1);
+  assert.equal(analysisRows(qualtrics).length, 2, '默认保留未完成答卷');
+
+  const forms = fixture('forms-branch-variant.csv');
+  assert.equal(forms.format?.id, 'google-forms');
+  assert.ok(forms.questions.some((q) => q.rawTitle.includes('Thanks for taking part!')));
 });

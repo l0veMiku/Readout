@@ -89,6 +89,8 @@ export interface Dataset {
   questions: Question[];
   groups: QuestionGroup[];
   format?: DatasetFormat;
+  // Qualtrics：排除 Finished=0 的未完成答卷。
+  excludeUnfinished?: boolean;
   // 没有清洗设置时不存在，所有问卷都计入分析。
   cleaning?: Cleaning;
   // 哪些题组生成了维度得分，以及各自的缺失规则；没有生成时不存在。

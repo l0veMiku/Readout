@@ -11,3 +11,5 @@ yarn-error.log*
 .env.*
 !.env.example
 AUDIT-PLAN.md
+test-results
+playwright-report

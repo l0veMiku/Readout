@@ -353,7 +353,8 @@ export function Report({ correlation, comparison, dataset, stats, findings, titl
             {dataset.fileName}
             {dataset.sheet ? `（工作表「${dataset.sheet}」）` : ''}，共 {dataset.rows.length} 行，{dataset.encoding} 编码
             {dataset.skippedRows > 0 ? `，表头上方有 ${dataset.skippedRows} 行非表头内容已跳过` : ''}
-            {dataset.format ? `；导出格式按「${dataset.format.label}」解析` : ''}。
+            {dataset.format ? `；导出格式按「${dataset.format.label}」解析` : ''}
+            {dataset.excludeUnfinished ? '；已排除 Finished=0 的未完成答卷' : ''}。
           </dd>
           <dt>题型识别</dt>
           <dd>
@@ -361,7 +362,9 @@ export function Report({ correlation, comparison, dataset, stats, findings, titl
             {dataset.format?.notes.length ? ` 本次导入：${dataset.format.notes.join('；')}。` : ''}
             {(() => {
               const uncertain = dataset.questions.filter((q) => q.included && q.schema && q.schema.confidence !== 'high' && !q.schema.confirmed);
-              return uncertain.length > 0 ? ` 有 ${uncertain.length} 列按结构推断，报告中按当前题型统计。` : '';
+              return uncertain.length > 0
+                ? ` 有 ${uncertain.length} 列按结构推断（${uncertain.slice(0, 5).map((q) => q.subTitle ?? q.title).join('、')}${uncertain.length > 5 ? ' 等' : ''}），报告中按当前题型统计。`
+                : '';
             })()}
           </dd>
           <dt>有效回答</dt>

@@ -197,7 +197,7 @@ export default function App() {
 
   // 计入分析的问卷。没有清洗设置时就是 dataset.rows 本身；原始行、清洗设置和纳入的题都没变时沿用同一个数组，统计缓存才用得上。
   const includedKey = dataset ? dataset.questions.filter((q) => q.included).map((q) => q.id).join(' ') : '';
-  const baseRows = useMemo(() => (dataset ? analysisRows(dataset) : []), [dataset?.rows, dataset?.cleaning, includedKey]);
+  const baseRows = useMemo(() => (dataset ? analysisRows(dataset) : []), [dataset?.rows, dataset?.cleaning, dataset?.excludeUnfinished, includedKey]);
   // 维度得分：题目和每一行的得分都在这里算出来，不写回原始数据。定义没变时沿用同一份状态，带得分列的行才不会换新。
   const scoreRef = useRef<{ rows: Record<string, string>[]; states: ScoreState[] }>({ rows: [], states: [] });
   const scoreList = useMemo(() => {
@@ -344,6 +344,28 @@ export default function App() {
         : d,
     );
 
+  const applySchemaSuggestions = (ids: string[]) =>
+    setDataset((d) =>
+      d
+        ? {
+            ...d,
+            questions: d.questions.map((q) => (ids.includes(q.id) && q.schema?.suggested ? withUserSchema(q, q.schema.suggested) : q)),
+          }
+        : d,
+    );
+
+  const confirmSchemas = (ids: string[]) =>
+    setDataset((d) =>
+      d
+        ? {
+            ...d,
+            questions: d.questions.map((q) => (ids.includes(q.id) && q.schema ? { ...q, schema: { ...q.schema, confirmed: true } } : q)),
+          }
+        : d,
+    );
+
+  const toggleUnfinished = (value: boolean) => setDataset((d) => (d ? { ...d, excludeUnfinished: value } : d));
+
   const toggle = (id: string) => setDataset((d) => (d ? toggleIncluded(d, id) : d));
 
   const mergeIntoGroup = (ids: string[], groupTitle: string) => setDataset((d) => (d ? mergeQuestions(d, ids, groupTitle) : d));
@@ -462,6 +484,9 @@ export default function App() {
             onSplitGroup={split}
             onLoad={load}
             onLoadMany={loadMany}
+            onApplySchemaSuggestions={applySchemaSuggestions}
+            onConfirmSchemas={confirmSchemas}
+            onToggleUnfinished={toggleUnfinished}
             onDemo={loadDemo}
             aiResults={aiResults}
             hasKey={hasKey}

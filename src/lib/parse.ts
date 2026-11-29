@@ -224,7 +224,7 @@ export function buildDataset(grid: string[][], fileName: string, encoding: strin
   if (missing.touched > 0) formatNotes.push(`${profile.label} 缺失码按缺失处理（${missing.touched} 行）`);
   if (profile.id === 'qualtrics') {
     const finished = rawRows.filter((r) => (r['Finished'] ?? '').trim() === '0').length;
-    if (finished > 0) formatNotes.push(`含 ${finished} 份 Finished=0（未完成）的答卷，当前保留`);
+    if (finished > 0) formatNotes.push(`含 ${finished} 份 Finished=0（未完成）的答卷`);
   }
   if (duplicateHeaders > 0) formatNotes.push(`有 ${duplicateHeaders} 个重复表头（分支题），已按列保留`);
   if (emptyDuplicates.size > 0) formatNotes.push(`忽略 ${emptyDuplicates.size} 个全空的分支列`);

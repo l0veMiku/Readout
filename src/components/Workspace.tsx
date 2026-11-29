@@ -27,6 +27,9 @@ interface WorkspaceProps {
   onSplitGroup: (id: string) => void;
   onLoad: (file: File) => Promise<void>;
   onLoadMany?: (files: File[]) => Promise<void>;
+  onApplySchemaSuggestions: (ids: string[]) => void;
+  onConfirmSchemas: (ids: string[]) => void;
+  onToggleUnfinished: (value: boolean) => void;
   onDemo: () => Promise<void>;
   aiResults: Record<string, AIResult>;
   hasKey: boolean;
@@ -48,12 +51,14 @@ interface WorkspaceProps {
   proMissingRate: boolean;
 }
 
-export function Workspace({ dataset, stats, findings, title, onTitle, onChangeType, onToggle, onMergeQuestions, onSplitGroup, onLoad, onLoadMany, onDemo, aiResults, hasKey, onOpenSettings, onRun, reliabilities, extras, onToggleReversed, rows, cleaning, onOpenCleaning, onQuestionMap, scoreStates, onScore, onScoreForm, scoreFormsEnabled, proDistribution, proMissingRate }: WorkspaceProps) {
+export function Workspace({ dataset, stats, findings, title, onTitle, onChangeType, onToggle, onMergeQuestions, onSplitGroup, onLoad, onLoadMany, onApplySchemaSuggestions, onConfirmSchemas, onToggleUnfinished, onDemo, aiResults, hasKey, onOpenSettings, onRun, reliabilities, extras, onToggleReversed, rows, cleaning, onOpenCleaning, onQuestionMap, scoreStates, onScore, onScoreForm, scoreFormsEnabled, proDistribution, proMissingRate }: WorkspaceProps) {
   const [navOpen, setNavOpen] = useState(false);
   const [error, setError] = useState('');
   const [mergeFrom, setMergeFrom] = useState<Question | null>(null);
   const included = dataset.questions.filter((q) => q.included);
   const uncertain = included.filter((q) => q.schema && q.schema.confidence !== 'high' && !q.schema.confirmed);
+  const finishedQ = dataset.questions.find((q) => q.rawTitle.trim() === 'Finished');
+  const unfinishedCount = finishedQ ? dataset.rows.filter((r) => (r[finishedQ.id] ?? '').trim() === '0').length : 0;
   const items = includedItems(dataset);
   const ignored = dataset.questions.filter((q) => !q.included);
   const openQuestions = included.filter((q) => q.type === 'open');
@@ -134,9 +139,40 @@ export function Workspace({ dataset, stats, findings, title, onTitle, onChangeTy
             {dataset.format ? ` · 格式：${dataset.format.label}` : ''}
           </p>
           {uncertain.length > 0 && (
-            <p className="schema-strip">
-              {uncertain.length} 列按结构推断，可在卡片上修改题型；不修改也可以继续生成报告。
-            </p>
+            <details className="schema-review">
+              <summary>{uncertain.length} 列题型待确认</summary>
+              <ul>
+                {uncertain.map((q) => (
+                  <li key={q.id}>
+                    <span>{q.subTitle ?? q.title}</span>
+                    <span className="schema-evidence">{q.schema?.evidence.join('；')}</span>
+                    {q.schema?.suggested ? (
+                      <button type="button" className="link" onClick={() => onChangeType(q.id, q.schema!.suggested!)}>
+                        改为{TYPE_LABELS[q.schema.suggested]}
+                      </button>
+                    ) : (
+                      <button type="button" className="link" onClick={() => onConfirmSchemas([q.id])}>
+                        确认当前题型
+                      </button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+              <div className="schema-actions">
+                <button type="button" className="btn small ghost" onClick={() => onApplySchemaSuggestions(uncertain.filter((q) => q.schema?.suggested).map((q) => q.id))} disabled={!uncertain.some((q) => q.schema?.suggested)}>
+                  全部按建议应用
+                </button>
+                <button type="button" className="btn small ghost" onClick={() => onConfirmSchemas(uncertain.map((q) => q.id))}>
+                  全部标记已确认
+                </button>
+              </div>
+            </details>
+          )}
+          {dataset.format?.id === 'qualtrics' && unfinishedCount > 0 && (
+            <label className="inline unfinished-toggle">
+              <input type="checkbox" checked={!!dataset.excludeUnfinished} onChange={(e) => onToggleUnfinished(e.target.checked)} />
+              排除 Finished=0（{unfinishedCount} 份）
+            </label>
           )}
           <div className="work-actions">
             <FileDrop

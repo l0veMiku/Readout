@@ -1,0 +1,3 @@
+ResponseID,ResponseSet,StartDate,EndDate,Finished,Status,Q1,Q5_1,Q5_2,Q6_TEXT
+R_1,Default Response Set,2025-01-03 10:00:00,2025-01-03 10:02:00,1,0,3,4,5,ok
+R_2,Default Response Set,2025-01-03 10:03:00,2025-01-03 10:04:00,0,0,NA,NA,2,

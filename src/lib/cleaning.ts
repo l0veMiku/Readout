@@ -250,12 +250,20 @@ export function evaluateCleaning(dataset: Dataset): CleaningResult {
 // 计入分析的问卷。没有清洗设置时就是原来的行数组，按数组身份缓存的统计才继续有效。
 export function analysisRows(dataset: Dataset): Record<string, string>[] {
   const cleaning = dataset.cleaning;
-  if (!cleaning || !hasCleaning(cleaning)) return dataset.rows;
-  const { status } = evaluateCleaning(dataset);
-  const kept = dataset.rows.filter((_, ri) => status[ri] === 'valid' || (status[ri] === 'flagged' && cleaning.includeFlagged));
-  const codes = new Set((cleaning.missingCodes ?? []).map((c) => c.trim()).filter(Boolean));
-  if (codes.size === 0) return kept;
-  return kept.map((row) => {
+  const hasRules = !!cleaning && hasCleaning(cleaning);
+  if (!hasRules && !dataset.excludeUnfinished) return dataset.rows;
+  let indexed = dataset.rows.map((row, ri) => ({ row, ri }));
+  if (hasRules && cleaning) {
+    const { status } = evaluateCleaning(dataset);
+    indexed = indexed.filter(({ ri }) => status[ri] === 'valid' || (status[ri] === 'flagged' && cleaning.includeFlagged));
+  }
+  if (dataset.excludeUnfinished) {
+    const finished = dataset.questions.find((q) => q.rawTitle.trim() === 'Finished');
+    if (finished) indexed = indexed.filter(({ row }) => (row[finished.id] ?? '').trim() !== '0');
+  }
+  const codes = new Set((cleaning?.missingCodes ?? []).map((c) => c.trim()).filter(Boolean));
+  if (codes.size === 0) return indexed.map(({ row }) => row);
+  return indexed.map(({ row }) => {
     const next = { ...row };
     for (const key of Object.keys(next)) if (codes.has((next[key] ?? '').trim())) next[key] = '';
     return next;
