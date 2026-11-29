@@ -269,8 +269,8 @@ export function dotIntervals(series: DotSeries[], rowLabels: string[], pct: bool
   const offset = (g: number) => ((series.length - 1) / 2 - g) * step;
   const fmt = (v: number) => (pct ? `${(v * 100).toFixed(1)}%` : v.toFixed(2));
   const tops = series.flatMap((s) => s.points.map((p) => p.upper ?? p.value));
-  // 组多时每行留高一点，点与区间才不会叠在一起；边距只按实际出现的元素预留。
-  const rowH = series.length >= 5 ? 56 : series.length >= 3 ? 50 : 44;
+  // 组多时每行留高一点，给错位的点/区间留出空间；边距只按实际出现的元素预留。
+  const rowH = series.length >= 5 ? 84 : series.length >= 3 ? 64 : 46;
   return {
     height: rowLabels.length * rowH + (series.length > 1 ? 32 : 10),
     option: {
