@@ -2,6 +2,7 @@ import type { AIConfig } from '../types.ts';
 
 const ENDPOINT_KEY = 'readout.endpoint';
 const KEY_KEY = 'readout.key';
+const RETAIN_KEY = 'readout.retain';
 
 export interface Endpoint {
   baseUrl: string;
@@ -25,6 +26,23 @@ export function loadKey() {
     return sessionStorage.getItem(KEY_KEY) ?? '';
   } catch {
     return '';
+  }
+}
+
+export function loadRetain() {
+  try {
+    return localStorage.getItem(RETAIN_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function saveRetain(on: boolean) {
+  try {
+    if (on) localStorage.setItem(RETAIN_KEY, '1');
+    else localStorage.removeItem(RETAIN_KEY);
+  } catch {
+    /* 忽略：偏好存不下时仍可按当前会话处理 */
   }
 }
 

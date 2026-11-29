@@ -33,8 +33,10 @@ export class ErrorBoundary extends Component<Props, State> {
         <button
           className="btn"
           onClick={() => {
-            if (staleChunk) window.location.reload();
-            else this.setState({ error: null });
+            if (staleChunk) {
+              (window as Window & { __readoutReloading?: boolean }).__readoutReloading = true;
+              window.location.reload();
+            } else this.setState({ error: null });
           }}
         >
           {staleChunk ? '重新加载' : '重试'}

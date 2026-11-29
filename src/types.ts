@@ -99,7 +99,7 @@ export interface Dataset {
   scoreForms?: Record<string, ScoreForm>;
 }
 
-// 专业模式：报告页的开关，默认全关，所有分析回到默认口径；状态只在内存里。
+// 专业模式：报告页的开关，默认全关，所有分析回到默认口径；默认只在内存里，开启本机保留时随快照保存。
 export type CorrectionMethod = 'holm' | 'bh';
 
 export interface ProModeOptions {

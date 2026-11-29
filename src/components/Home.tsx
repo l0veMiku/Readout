@@ -7,6 +7,9 @@ interface HomeProps {
   onDemo: () => Promise<void>;
   resumeTitle?: string;
   onResume?: () => void;
+  snapshot?: { title: string; fileName: string; savedAt: string } | null;
+  onRestoreSnapshot?: () => void;
+  onDiscardSnapshot?: () => void;
 }
 
 export function Logo({ size = 28 }: { size?: number }) {
@@ -84,7 +87,7 @@ export function FileDrop({ onLoad, onLoadMany, onError, compact }: FileDropProps
   );
 }
 
-export function Home({ onLoad, onLoadMany, onDemo, resumeTitle, onResume }: HomeProps) {
+export function Home({ onLoad, onLoadMany, onDemo, resumeTitle, onResume, snapshot, onRestoreSnapshot, onDiscardSnapshot }: HomeProps) {
   const [error, setError] = useState('');
   const [demoBusy, setDemoBusy] = useState(false);
 
@@ -133,6 +136,24 @@ export function Home({ onLoad, onLoadMany, onDemo, resumeTitle, onResume }: Home
             </button>
           </p>
         )}
+        {!resumeTitle && snapshot && onRestoreSnapshot && onDiscardSnapshot && (
+          <div className="resume resume-card">
+            <p>
+              本机保留了一份分析：<b>{snapshot.title}</b>
+            </p>
+            <p className="resume-meta">
+              {snapshot.fileName} · 保存于 {snapshot.savedAt}
+            </p>
+            <div className="resume-actions">
+              <button type="button" className="btn ghost" onClick={onRestoreSnapshot}>
+                继续上次分析
+              </button>
+              <button type="button" className="link" onClick={onDiscardSnapshot}>
+                清除本机副本
+              </button>
+            </div>
+          </div>
+        )}
       </section>
 
       <ul className="points">
@@ -142,7 +163,7 @@ export function Home({ onLoad, onLoadMany, onDemo, resumeTitle, onResume }: Home
         <li><b>一键成报告</b></li>
       </ul>
 
-      <footer className="home-foot">本地优先 · 开源 MIT · 刷新页面即清除数据</footer>
+      <footer className="home-foot">本地优先 · 开源 MIT · 默认不在浏览器中保留问卷数据</footer>
     </main>
   );
 }

@@ -382,6 +382,37 @@ button {
   font-size: 13px;
 }
 
+.resume-card {
+  display: grid;
+  gap: 5px;
+  max-width: 560px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.resume-card p {
+  margin: 0;
+}
+
+.resume-card b {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.resume-meta {
+  color: var(--ink-3);
+  font-size: 12px;
+}
+
+.resume-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+  margin-top: 5px;
+}
+
 .points {
   list-style: none;
   margin: 64px 0 0;
@@ -2985,6 +3016,41 @@ button {
   border-color: var(--ink-3);
   background: var(--surface);
   color: var(--ink);
+}
+
+.retain-toggle.on {
+  border-color: var(--ink-3);
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.retain-form {
+  display: grid;
+  gap: 10px;
+}
+
+.retain-choice {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-family: var(--sans);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink);
+}
+
+.retain-choice input {
+  width: 15px;
+  height: 15px;
+  accent-color: var(--ink);
+}
+
+.retain-status {
+  margin: 0;
+  color: var(--ink-3);
+  font-family: var(--sans);
+  font-size: 11.5px;
+  line-height: 1.6;
 }
 
 .pro-summary {

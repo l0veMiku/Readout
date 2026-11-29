@@ -28,7 +28,10 @@ import type { ScoreState } from './lib/scores.ts';
 import { bootstrapPool } from './lib/bootstrapPool.ts';
 import { includedItems, mergeQuestions, splitGroup, toggleIncluded, toggleReversed } from './lib/groups.ts';
 import { summarizeOpenQuestion } from './lib/ai.ts';
-import { loadKey } from './lib/storage.ts';
+import { loadKey, loadRetain, saveRetain } from './lib/storage.ts';
+import { clearSnapshot, loadSnapshot, saveSnapshot } from './lib/snapshot.ts';
+import type { WorkspaceSnapshot } from './lib/snapshot.ts';
+import { formatDateTime } from './lib/text.ts';
 import { buildReportHtml } from './lib/exportHtml.ts';
 import { downloadText, reportFileName } from './lib/reportFile.ts';
 import { exportReportPdf } from './lib/exportPdf.ts';
@@ -65,11 +68,20 @@ export default function App() {
   const [pendingJump, setPendingJump] = useState<number | null>(null);
   const [pick, setPick] = useState<ComparisonPick | null>(null);
   const [pickNotice, setPickNotice] = useState('');
-  // 相关分析选的变量；和交叉分析一样只存在内存里，刷新即清除。
+  // 相关分析选的变量；和交叉分析一样默认只存在内存里。
   const [corrVars, setCorrVars] = useState<string[]>([]);
-  // 专业模式：报告页的开关，默认全关；只在内存里，刷新即清除。
+  // 专业模式：报告页的开关，默认全关；默认只在内存里。
   const [pro, setPro] = useState<ProModeOptions>(PRO_MODE_OFF);
   const [proOpen, setProOpen] = useState(false);
+  // 本机保留：默认关闭；开启后写入 IndexedDB，24 小时过期。
+  const [retain, setRetain] = useState(loadRetain);
+  const [retainOpen, setRetainOpen] = useState(false);
+  const [retainError, setRetainError] = useState('');
+  const [snapshot, setSnapshot] = useState<WorkspaceSnapshot | null>(null);
+  const retainRef = useRef(retain);
+  retainRef.current = retain;
+  const datasetRef = useRef<Dataset | null>(dataset);
+  datasetRef.current = dataset;
   // 一键 PDF 的进度；非空时按钮换成进度与取消。
   const [exportState, setExportState] = useState<{ done: number; total: number } | null>(null);
   const [printOpen, setPrintOpen] = useState(false);
@@ -95,6 +107,60 @@ export default function App() {
     window.addEventListener('hashchange', sync);
     return () => window.removeEventListener('hashchange', sync);
   }, []);
+
+  // 只在首页加载副本，不自动恢复；用户点“继续上次分析”后才进入数据。
+  useEffect(() => {
+    let cancelled = false;
+    void loadSnapshot().then((next) => {
+      if (!cancelled && !datasetRef.current) setSnapshot(next);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // 本机保留默认关闭；开启后防抖写入，避免每次输入都碰 IndexedDB。
+  useEffect(() => {
+    if (!retain || !dataset) return;
+    const timer = window.setTimeout(() => {
+      if (!retainRef.current) return;
+      const record: WorkspaceSnapshot = {
+        version: 1,
+        savedAt: Date.now(),
+        title,
+        dataset,
+        aiResults,
+        pro,
+        pick: pick ? { group: pick.group, compare: pick.compare } : null,
+        corrVars,
+      };
+      void saveSnapshot(record)
+        .then(() => {
+          if (!retainRef.current) {
+            void clearSnapshot();
+            return;
+          }
+          setSnapshot(record);
+          setRetainError('');
+        })
+        .catch((e) => setRetainError(e instanceof Error ? e.message : '写入本机副本失败'));
+    }, 600);
+    return () => window.clearTimeout(timer);
+  }, [retain, dataset, title, aiResults, pro, pick, corrVars]);
+
+  // 没开本机保留、或最近一次保存失败时，离开页面先让浏览器确认。
+  useEffect(() => {
+    const safelyStored = retain && snapshot !== null && !retainError;
+    if (!dataset || safelyStored) return;
+    const beforeUnload = (e: BeforeUnloadEvent) => {
+      const win = window as Window & { __readoutReloading?: boolean };
+      if (win.__readoutReloading) return;
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', beforeUnload);
+    return () => window.removeEventListener('beforeunload', beforeUnload);
+  }, [dataset, retain, snapshot, retainError]);
 
   const go = (next: View) => {
     const hash = next === 'home' ? '' : `#/${next}`;
@@ -134,12 +200,49 @@ export default function App() {
   };
 
   const adopt = (ds: Dataset, name: string) => {
+    // 换文件就丢掉上一份副本，哪怕首页的异步读取还没把 snapshot 放进状态。
+    void clearSnapshot();
+    setSnapshot(null);
     setDataset(ds);
     setPick(null);
     setPickNotice('');
     setCorrVars([]);
     setAiResults({});
     setTitle(name.replace(/\.[^.]+$/, ''));
+    go('workspace');
+  };
+
+  const clearRetained = () => {
+    retainRef.current = false;
+    void clearSnapshot();
+    setSnapshot(null);
+    setRetain(false);
+    saveRetain(false);
+    setRetainError('');
+  };
+
+  const changeRetain = (next: boolean) => {
+    retainRef.current = next;
+    setRetain(next);
+    saveRetain(next);
+    setRetainError('');
+    if (!next) {
+      void clearSnapshot();
+      setSnapshot(null);
+    }
+  };
+
+  const restoreSnapshot = () => {
+    if (!snapshot) return;
+    setDataset(snapshot.dataset);
+    setTitle(snapshot.title || snapshot.dataset.fileName.replace(/\.[^.]+$/, ''));
+    setAiResults(snapshot.aiResults);
+    setPro(snapshot.pro);
+    setPick(snapshot.pick && pickStillValid(snapshot.dataset, snapshot.pick) ? snapshot.pick : null);
+    setCorrVars(snapshot.corrVars);
+    setRetain(true);
+    saveRetain(true);
+    setRetainError('');
     go('workspace');
   };
 
@@ -460,6 +563,17 @@ export default function App() {
             </>
           )}
           <div className="topbar-actions">
+            <button
+              type="button"
+              className={`btn ghost retain-toggle${retain ? ' on' : ''}`}
+              onClick={() => {
+                setRetainError('');
+                setRetainOpen(true);
+              }}
+              title="默认不保存；开启后问卷数据只留在本机 24 小时，可随时清除"
+            >
+              本机保留{retain ? ' · 开' : ''}
+            </button>
             <button className={`btn ghost pro-toggle${pro.on ? ' on' : ''}`} onClick={() => setProOpen(true)} title="专业模式：多重比较校正、效应量、分布描述与非参数检验">
               专业模式{pro.on ? ` · ${proCount} 项` : ''}
             </button>
@@ -580,9 +694,56 @@ export default function App() {
             <Report dataset={analysis} stats={stats} findings={findings} title={title} aiResults={aiResults} comparison={comparison} correlation={corr} reliabilities={reliabilities} rows={baseRows} cleaning={cleaning} pro={pro} extras={extras} diagnostics={diagnostics} />
           </div>
         ) : (
-          <Home onLoad={load} onLoadMany={loadMany} onDemo={loadDemo} resumeTitle={dataset ? title : undefined} onResume={() => go('workspace')} />
+          <Home
+            onLoad={load}
+            onLoadMany={loadMany}
+            onDemo={loadDemo}
+            resumeTitle={dataset ? title : undefined}
+            onResume={() => go('workspace')}
+            snapshot={
+              !dataset && snapshot
+                ? {
+                    title: snapshot.title || snapshot.dataset.fileName,
+                    fileName: snapshot.dataset.fileName,
+                    savedAt: formatDateTime(new Date(snapshot.savedAt).toISOString()),
+                  }
+                : null
+            }
+            onRestoreSnapshot={restoreSnapshot}
+            onDiscardSnapshot={clearRetained}
+          />
         )}
       </ErrorBoundary>
+
+      {retainOpen && (
+        <Modal title="本机保留" onClose={() => setRetainOpen(false)}>
+          <div className="retain-form">
+            <label className="retain-choice">
+              <input type="checkbox" checked={retain} onChange={(e) => changeRetain(e.target.checked)} />
+              <span>在浏览器中保留本次分析</span>
+            </label>
+            <p className="hint">
+              默认关闭。开启后会把问卷原始数据、题型调整、清洗规则、维度得分、AI 归纳结果和专业模式设置写入本机 IndexedDB，24 小时后失效；过期副本会在下次打开时清除。不保存 API Key；共用电脑上请用完点「清除本机副本」。
+            </p>
+            {snapshot ? (
+              <p className="retain-status">
+                上次保存：{formatDateTime(new Date(snapshot.savedAt).toISOString())} · {snapshot.dataset.fileName}
+              </p>
+            ) : retain ? (
+              <p className="retain-status">{dataset ? '正在保存本机副本…' : '载入文件后自动保存。'}</p>
+            ) : null}
+            {retainError && <p className="alert">{retainError}</p>}
+            <div className="modal-actions">
+              <button type="button" className="btn ghost" onClick={clearRetained} disabled={!snapshot && !retain}>
+                清除本机副本
+              </button>
+              <button type="button" className="btn primary" onClick={() => setRetainOpen(false)}>
+                完成
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
 
       {proOpen && (
         <Modal title="专业模式" wide onClose={() => setProOpen(false)}>
