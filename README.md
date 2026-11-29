@@ -11,10 +11,10 @@
 </p>
 
 <p align="center">
-  <img src="docs/readout-analysis.png" alt="Readout 量表题统计图：分布、均值、95% 区间和选项表" width="680">
+  <img src="docs/readout-demo.gif" alt="Readout 操作演示：加载示例问卷、查看量表统计图、进行交叉分析" width="900">
 </p>
 
-<p align="center"><sub>示例分析：量表题分布、均值、95% 区间、标准差与 Top-2 占比。</sub></p>
+<p align="center"><sub>加载示例 → 查看量表题分布与区间 → 交叉分析各组差异。</sub></p>
 
 **浏览器本地完成 · 无后端 · 无账号 · 默认不写问卷数据**
 
