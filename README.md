@@ -16,6 +16,12 @@
 
 <p align="center"><sub>加载示例 → 查看量表题分布与区间 → 交叉分析各组差异。</sub></p>
 
+<p align="center">
+  <img src="docs/readout-heatmap.png" alt="Readout 相关热图：7 个变量的相关系数矩阵、色阶和图例" width="760">
+</p>
+
+<p align="center"><sub>相关热图：7 个变量、21 对相关；格内为 r，颜色表示方向，报告里附区间与样本量。</sub></p>
+
 **浏览器本地完成 · 无后端 · 无账号 · 默认不写问卷数据**
 
 > v0.1 原型可用。问卷星、腾讯问卷已用真实导出验证；Qualtrics、Google Forms 做了结构适配；真实 API Key 还没有完整测试。
