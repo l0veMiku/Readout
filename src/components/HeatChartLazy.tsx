@@ -30,12 +30,13 @@ export default function HeatChartLazy({ labels, matrix }: { labels: string[]; ma
               <div style={{ width: built.width }}>
                 <Chart option={built.option} height={built.height} width={built.width} />
               </div>
-              <div className="heat-scale" aria-label="相关系数色标">
-                <span>+1</span>
-                <span>+0.5</span>
-                <span>0</span>
-                <span>−0.5</span>
-                <span>−1</span>
+              <div className="heat-scale" style={{ height: built.height }} aria-label="相关系数色标">
+                {(built.height >= 180
+                  ? ['+1.00', '+0.75', '+0.50', '+0.25', '0.00', '−0.25', '−0.50', '−0.75', '−1.00']
+                  : ['+1.00', '+0.50', '0.00', '−0.50', '−1.00']
+                ).map((t) => (
+                  <span key={t}>{t}</span>
+                ))}
               </div>
             </div>
           ) : (
