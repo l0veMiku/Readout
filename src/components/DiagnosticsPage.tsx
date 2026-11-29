@@ -44,7 +44,6 @@ export function DiagnosticsPage({ dataset, items, rows, diagnostics, corr, pro, 
   // 只准备数据；画图交给懒加载的 BoxChartLazy。
   type AuditBox = { name: string; min: number; q1: number; median: number; q3: number; max: number; span: number; lo: number; hi: number; key: number };
   const boxRows = useMemo<AuditBox[]>(() => {
-    if (!pro.on) return [];
     return items.flatMap((item) =>
       (item.kind === 'question' ? [item.question] : item.questions)
         .filter((q) => q.type === 'scale' || q.type === 'numeric')
@@ -70,7 +69,7 @@ export function DiagnosticsPage({ dataset, items, rows, diagnostics, corr, pro, 
           ];
         }),
     );
-  }, [items, rows, pro.on]);
+  }, [items, rows]);
 
   // 量表（1–5）和数值题（0–100000）不能共用一根坐标轴：按取值范围分组，每组单独一张箱线图。
   const boxGroups = useMemo(() => {
@@ -82,7 +81,7 @@ export function DiagnosticsPage({ dataset, items, rows, diagnostics, corr, pro, 
   }, [boxRows]);
 
   const heatData = useMemo(() => {
-    if (!pro.on || !corr) return null;
+    if (!corr) return null;
     const labels = corr.variables.map((q) => q.subTitle ?? q.title);
     const n = labels.length;
     const matrix: (number | null)[][] = labels.map((_, i) => labels.map((__, j) => (i === j ? 1 : null)));
@@ -96,7 +95,7 @@ export function DiagnosticsPage({ dataset, items, rows, diagnostics, corr, pro, 
       }
     }
     return { labels, matrix };
-  }, [corr, pro.on]);
+  }, [corr]);
 
   return (
     <div className="compare-wrap">
@@ -104,18 +103,16 @@ export function DiagnosticsPage({ dataset, items, rows, diagnostics, corr, pro, 
         <h1 className="page-title">数据诊断</h1>
       </header>
 
-      {!pro.on ? (
-        <section className="card">
-          <p className="empty">数据诊断使用专业模式的指标（缺失、分布、KMO、ω 等），先打开专业模式。</p>
-          <p style={{ textAlign: 'center' }}>
-            <button type="button" className="btn primary" onClick={onOpenPro}>
-              打开专业模式
-            </button>
-          </p>
-        </section>
-      ) : (
-        <>
-          <section className="stat-cards">
+      {!pro.on && (
+        <p className="schema-strip">
+          专业模式关闭：缺失、问题清单、箱线图、α 和相关热图仍可用；偏度/峰度、α 区间、KMO、Bartlett、ω 需要专业模式。
+          <button type="button" className="link" onClick={onOpenPro}>
+            开启专业模式
+          </button>
+        </p>
+      )}
+
+      <section className="stat-cards">
             {[
               ['样本', String(dataset.rows.length), valid < dataset.rows.length ? `有效 ${valid} 份` : ''],
               ['需处理 / 注意', String(problems), problems === 0 ? '没有' : ''],
@@ -209,7 +206,11 @@ export function DiagnosticsPage({ dataset, items, rows, diagnostics, corr, pro, 
                   </tr>
                 </thead>
                 <tbody>
-                  {diagnostics.shapes.length === 0 ? (
+                  {!pro.on ? (
+                    <tr>
+                      <td colSpan={5}>专业模式开启后显示偏度与峰度；箱线图不受影响。</td>
+                    </tr>
+                  ) : diagnostics.shapes.length === 0 ? (
                     <tr>
                       <td colSpan={5}>有效回答不足 8 条，或没有量表/数值题，暂不做分布描述。</td>
                     </tr>
@@ -279,6 +280,7 @@ export function DiagnosticsPage({ dataset, items, rows, diagnostics, corr, pro, 
                 </table>
               </div>
             )}
+            {!pro.on && <p className="hint">KMO、Bartlett、ω 与 α 的 95% 区间需要专业模式；当前只显示 α。</p>}
             {diagnostics.groups.flatMap((g) => g.notes.map((n) => `${g.title}：${n}`)).map((n) => (
               <p className="hint" key={n}>
                 {n}
@@ -304,8 +306,6 @@ export function DiagnosticsPage({ dataset, items, rows, diagnostics, corr, pro, 
               </p>
             )}
           </section>
-        </>
-      )}
     </div>
   );
 }
