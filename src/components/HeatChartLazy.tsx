@@ -7,6 +7,8 @@ import { Chart } from './Chart.tsx';
 export default function HeatChartLazy({ labels, matrix }: { labels: string[]; matrix: (number | null)[][] }) {
   const wrap = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
+  const [level, setLevel] = useState(0);
+  const [dragging, setDragging] = useState(false);
 
   useEffect(() => {
     const el = wrap.current;
@@ -26,17 +28,47 @@ export default function HeatChartLazy({ labels, matrix }: { labels: string[]; ma
       <div className="chart-scroll">
         <div ref={wrap}>
           {built ? (
-            <div className="heat-inner" style={{ width: built.width + 66 }}>
+            <div className="heat-inner" style={{ width: built.width + 82 }}>
               <div style={{ width: built.width }}>
                 <Chart option={built.option} height={built.height} width={built.width} />
               </div>
-              <div className="heat-scale" style={{ height: built.height }} aria-label="相关系数色标">
-                {(built.height >= 180
-                  ? ['+1.00', '+0.75', '+0.50', '+0.25', '0.00', '−0.25', '−0.50', '−0.75', '−1.00']
-                  : ['+1.00', '+0.50', '0.00', '−0.50', '−1.00']
-                ).map((t) => (
-                  <span key={t}>{t}</span>
-                ))}
+              <div
+                className={`heat-scale${dragging ? ' dragging' : ''}`}
+                role="slider"
+                aria-label="相关系数色标"
+                aria-valuemin={-1}
+                aria-valuemax={1}
+                aria-valuenow={Number(level.toFixed(2))}
+                tabIndex={0}
+                onKeyDown={(e) => {
+                  if (e.key === 'ArrowUp' || e.key === 'ArrowRight') {
+                    e.preventDefault();
+                    setLevel((v) => Math.min(1, Number((v + 0.02).toFixed(2))));
+                  }
+                  if (e.key === 'ArrowDown' || e.key === 'ArrowLeft') {
+                    e.preventDefault();
+                    setLevel((v) => Math.max(-1, Number((v - 0.02).toFixed(2))));
+                  }
+                }}
+                onPointerDown={(e) => {
+                  e.currentTarget.setPointerCapture(e.pointerId);
+                  const rect = e.currentTarget.getBoundingClientRect();
+                  setDragging(true);
+                  setLevel(Number((1 - ((e.clientY - rect.top) / rect.height) * 2).toFixed(2)));
+                }}
+                onPointerMove={(e) => {
+                  if (!dragging) return;
+                  const rect = e.currentTarget.getBoundingClientRect();
+                  setLevel(Number((1 - ((e.clientY - rect.top) / rect.height) * 2).toFixed(2)));
+                }}
+                onPointerUp={() => setDragging(false)}
+                onPointerCancel={() => setDragging(false)}
+              >
+                <i className="heat-track" aria-hidden="true" />
+                <i className="heat-knob" style={{ top: `${(1 - (level + 1) / 2) * 100}%` }} aria-hidden="true" />
+                <span className="heat-knob-label" style={{ top: `${(1 - (level + 1) / 2) * 100}%` }}>
+                  r {level.toFixed(2)}
+                </span>
               </div>
             </div>
           ) : (
