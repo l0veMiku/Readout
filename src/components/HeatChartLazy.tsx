@@ -26,8 +26,17 @@ export default function HeatChartLazy({ labels, matrix }: { labels: string[]; ma
       <div className="chart-scroll">
         <div ref={wrap}>
           {built ? (
-            <div className="heat-inner" style={{ width: built.width }}>
-              <Chart option={built.option} height={built.height} width={built.width} />
+            <div className="heat-inner" style={{ width: built.width + 66 }}>
+              <div style={{ width: built.width }}>
+                <Chart option={built.option} height={built.height} width={built.width} />
+              </div>
+              <div className="heat-scale" aria-label="相关系数色标">
+                <span>+1</span>
+                <span>+0.5</span>
+                <span>0</span>
+                <span>−0.5</span>
+                <span>−1</span>
+              </div>
             </div>
           ) : (
             <p className="chart-placeholder" style={{ height: n * 30 + 30 }}>

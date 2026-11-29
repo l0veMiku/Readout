@@ -71,7 +71,7 @@ export interface HeatResult {
 export function correlationHeatmap(labels: string[], matrix: (number | null)[][], cell = 40): HeatResult {
   const n = labels.length;
   const size = Math.max(24, Math.round(cell));
-  const right = 64; // 竖向色标与刻字
+  const right = 12;
   const width = n * size + right + 8;
   const height = n * size + 30;
   const data: { value: [number, number, number]; label?: { color: string } }[] = [];
@@ -113,6 +113,7 @@ export function correlationHeatmap(labels: string[], matrix: (number | null)[][]
         min: -1,
         max: 1,
         calculable: false,
+        show: false,
         orient: 'vertical',
         right: 0,
         top: 'center',

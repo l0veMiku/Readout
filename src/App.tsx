@@ -61,6 +61,7 @@ export default function App() {
   const [aiOpen, setAiOpen] = useState(false);
   const [hasKey, setHasKey] = useState(() => loadKey() !== '');
   const [view, setView] = useState<View>(readHash);
+  const [pendingJump, setPendingJump] = useState<number | null>(null);
   const [pick, setPick] = useState<ComparisonPick | null>(null);
   const [pickNotice, setPickNotice] = useState('');
   // 相关分析选的变量；和交叉分析一样只存在内存里，刷新即清除。
@@ -102,15 +103,22 @@ export default function App() {
 
   // 诊断页的「查看」：回到工作台对应卡片并高亮短暂一下。
   const jumpToCard = (index: number) => {
+    setPendingJump(index);
     go('workspace');
-    requestAnimationFrame(() => {
-      const el = document.getElementById(`card-${index}`);
+  };
+
+  useEffect(() => {
+    if (view !== 'workspace' || pendingJump === null) return;
+    const id = requestAnimationFrame(() => {
+      const el = document.getElementById(`card-${pendingJump}`);
+      setPendingJump(null);
       if (!el) return;
       el.scrollIntoView({ behavior: 'smooth', block: 'start' });
       el.classList.add('card-flash');
       window.setTimeout(() => el.classList.remove('card-flash'), 1600);
     });
-  };
+    return () => cancelAnimationFrame(id);
+  }, [view, pendingJump]);
 
   const adopt = (ds: Dataset, name: string) => {
     setDataset(ds);
