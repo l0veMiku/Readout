@@ -188,9 +188,6 @@ export function DataPage({
               </label>
             </div>
           </details>
-          <button type="button" className="btn ghost" onClick={() => (location.hash = '#/workspace')}>
-            返回工作台
-          </button>
         </div>
       </header>
 
