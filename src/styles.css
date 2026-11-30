@@ -5029,3 +5029,81 @@ button {
 .data-page .data-missing-notice .data-candidate .btn {
   align-self: center;
 }
+
+/* 收掉过多的小灰字，改用更明确的正文层级。 */
+.data-page .data-page-note {
+  margin: 0 0 14px;
+  color: #475569;
+  font-family: var(--sans);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.data-page .data-kpis span {
+  color: #475569;
+  font-size: 11.5px;
+}
+
+.data-page .data-tabs button {
+  color: #475569;
+}
+
+.data-page .data-table th {
+  color: #475569;
+  font-size: 10.5px;
+  letter-spacing: 0.04em;
+}
+
+.data-page .data-semantic-summary {
+  color: #475569;
+  font-size: 11.5px;
+}
+
+.data-page .data-semantic-summary b {
+  font-size: 11.5px;
+}
+
+.data-page .data-inferred {
+  color: #475569;
+  font-size: 10px;
+}
+
+.data-page .data-range {
+  color: #475569;
+  font-size: 10.5px;
+}
+
+.data-page .data-inspector-fields > label > span,
+.data-page .data-inspector-group > span {
+  color: #475569;
+  font-size: 11.5px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.data-page .data-inspector-samples span,
+.data-page .data-samples span {
+  color: #475569;
+  font-size: 10.5px;
+}
+
+.data-page .data-bulk-card > summary {
+  color: #475569;
+  font-size: 11px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.data-page .data-group-order-head > span,
+.data-page .data-group-order-index {
+  color: #475569;
+  font-size: 10.5px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.data-page .hint {
+  color: #475569;
+  font-size: 11.5px;
+}

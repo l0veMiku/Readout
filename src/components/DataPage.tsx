@@ -142,7 +142,6 @@ export function DataPage({
     <main className="data-page">
       <header className="data-head">
         <div>
-          <p className="data-kicker">Data dictionary · 变量语义</p>
           <h1>数据语义</h1>
           <p className="work-meta">
             {dataset.fileName} · {dataset.rows.length} 行 × {dataset.questions.length} 列 · 改动只影响分析，不改原始文件
@@ -195,9 +194,7 @@ export function DataPage({
         </div>
       </header>
 
-      <p className="hint">
-        自动推断只负责建议；点击一行打开右侧语义检查器。样例值只放在检查器里；题组请到「题组」页。
-      </p>
+      <p className="data-page-note">点击任意一行修改题型、缺失码和值标签；题组在「题组」页管理。</p>
       {notice && <p className="alert">{notice}</p>}
 
       <div className="data-tabs" role="tablist" aria-label="数据视图">
@@ -214,7 +211,6 @@ export function DataPage({
           {(dataset.missingCandidates ?? []).length > 0 && (
             <section className="data-missing-notice">
               <h2>疑似未答码</h2>
-              <p className="hint">确认后只清空下列列中的指定码；不确认则保持原值。可以只选其中几组。</p>
               {(dataset.missingCandidates ?? []).map((candidate) => {
                 const first = candidate.questionIds[0];
                 const last = candidate.questionIds[candidate.questionIds.length - 1];
@@ -324,7 +320,6 @@ export function DataPage({
             {active && (
               <aside className="card data-inspector" aria-label="列语义检查器">
                 <header>
-                  <p className="data-kicker">Column semantics</p>
                   <h2>{active.rawTitle}</h2>
                   <button type="button" className="icon-btn" aria-label="关闭语义检查器" onClick={() => setActiveId(null)}>×</button>
                 </header>
@@ -387,14 +382,13 @@ export function DataPage({
                     </div>
                   )}
                 </div>
-                <p className="hint data-inspector-note">修改会立即进入分析投影；原始值不会被覆盖。</p>
               </aside>
             )}
           </div>
 
           <details className="card data-suggestions data-bulk-card">
             <summary>批量导入值标签</summary>
-            <p className="hint">每行一个映射，使用制表符或逗号分隔：`列名 原值 标签`。</p>
+            <p className="hint">每行：列名、原值、标签；用 Tab 分隔。</p>
             <textarea
               className="data-bulk-labels"
               value={bulkLabels}
@@ -439,7 +433,6 @@ export function DataPage({
         <section className="data-groups">
           <div className="data-groups-head">
             <div>
-              <p className="data-kicker">Groups</p>
               <h2>题组</h2>
             </div>
             <span className="data-range">已选 {mergeSelected.size} 列</span>
