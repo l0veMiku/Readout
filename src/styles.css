@@ -5268,3 +5268,126 @@ button {
   from { transform: translateX(-120%); }
   to { transform: translateX(320%); }
 }
+
+/* 诊断页：正文仍是一页纵向滚动，左侧目录只负责定位。 */
+.diagnostics-main {
+  max-width: 1120px;
+}
+
+.diagnostics-layout {
+  display: grid;
+  grid-template-columns: 168px minmax(0, 1fr);
+  gap: 48px;
+  align-items: start;
+}
+
+.diagnostics-body {
+  min-width: 0;
+}
+
+.diagnostics-nav {
+  position: sticky;
+  top: 72px;
+  align-self: start;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+  padding-top: 4px;
+}
+
+.diagnostics-nav .side-label {
+  margin: 0 0 8px;
+}
+
+.diagnostics-nav button {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 5px 0 5px 10px;
+  border: 0;
+  border-left: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink-2);
+  font-family: var(--sans);
+  font-size: 12px;
+  text-align: left;
+}
+
+.diagnostics-nav button:hover {
+  color: var(--ink);
+  background: transparent;
+}
+
+.diagnostics-nav button.active {
+  border-left-color: var(--accent);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.diagnostics-nav button b {
+  color: var(--ink-3);
+  font-size: 11px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.diagnostics-nav button.active b {
+  color: var(--accent);
+}
+
+.diagnostics-nav .diagnostics-back {
+  margin-bottom: 8px;
+  border-left-color: transparent;
+  color: var(--ink-3);
+  font-size: 11px;
+}
+
+.diagnostics-body > .card {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  padding: 24px 0;
+}
+
+.diagnostics-body > .card,
+.diagnostics-body > .work-head,
+.diagnostics-body > .stat-cards {
+  scroll-margin-top: 88px;
+}
+
+@media (max-width: 960px) {
+  .diagnostics-layout {
+    display: block;
+  }
+
+  .diagnostics-nav {
+    top: 0;
+    z-index: 5;
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 4px;
+    padding: 8px 0;
+    background: var(--paper);
+    border-bottom: 1px solid var(--line);
+  }
+
+  .diagnostics-nav .side-label,
+  .diagnostics-nav .diagnostics-back {
+    display: none;
+  }
+
+  .diagnostics-nav button {
+    width: auto;
+    padding: 4px 8px;
+    border-left: 0;
+    border-bottom: 2px solid transparent;
+  }
+
+  .diagnostics-nav button.active {
+    border-bottom-color: var(--accent);
+  }
+}

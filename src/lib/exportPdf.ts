@@ -65,6 +65,7 @@ async function renderPages(
       if (shouldCancel?.() || count >= maxPages) return count;
       const node = queue.shift() as HTMLElement;
       const height = measure(node);
+      if (shouldCancel?.()) return count;
 
       if (height > PAGE_H && node.children.length > 1) {
         // 整节放不下一页：改为逐块排（逐题 / 摘要条目 / 方法说明各行）。
@@ -79,7 +80,14 @@ async function renderPages(
       }
 
       if (page.children.length > 0) {
-        await onPage(await capture(page, { width: PAGE_W, height: PAGE_H }));
+        if (shouldCancel?.()) return count;
+        const canvas = await capture(page, { width: PAGE_W, height: PAGE_H });
+        if (shouldCancel?.()) {
+          canvas.width = 0;
+          canvas.height = 0;
+          return count;
+        }
+        await onPage(canvas);
         count++;
         page.remove();
         if (count >= maxPages) return count;
@@ -99,8 +107,14 @@ async function renderPages(
       probe.appendChild(node.cloneNode(true));
       host.appendChild(probe);
       const tallH = probe.scrollHeight;
+      if (shouldCancel?.()) return count;
       const tall = await capture(probe, { width: PAGE_W, height: tallH });
       probe.remove();
+      if (shouldCancel?.()) {
+        tall.width = 0;
+        tall.height = 0;
+        return count;
+      }
       const sliceH = PAGE_H * scale;
       for (let y = 0; y < tall.height; y += sliceH) {
         if (shouldCancel?.()) return count;
@@ -119,7 +133,14 @@ async function renderPages(
     }
 
     if (page.children.length > 0 && count < maxPages) {
-      await onPage(await capture(page, { width: PAGE_W, height: PAGE_H }));
+      if (shouldCancel?.()) return count;
+      const canvas = await capture(page, { width: PAGE_W, height: PAGE_H });
+      if (shouldCancel?.()) {
+        canvas.width = 0;
+        canvas.height = 0;
+        return count;
+      }
+      await onPage(canvas);
       count++;
     }
   } finally {
@@ -158,6 +179,11 @@ export async function exportReportPdf({ element, title, scale = 2, onProgress, s
     scale,
     capture,
     async (canvas) => {
+      if (shouldCancel?.()) {
+        canvas.width = 0;
+        canvas.height = 0;
+        return;
+      }
       const data = canvas.toDataURL('image/jpeg', 0.92);
       if (pages > 0) pdf.addPage('a4', 'portrait');
       pdf.addImage(data, 'JPEG', 15, 15, 180, 267, undefined, 'FAST');

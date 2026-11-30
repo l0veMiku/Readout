@@ -1,4 +1,4 @@
-import { Suspense, lazy, useMemo } from 'react';
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import type { Dataset, ProModeOptions, Question } from '../types.ts';
 import type { CardItem } from '../lib/groups.ts';
 import type { Correlation } from '../lib/correlation.ts';
@@ -97,9 +97,59 @@ export function DiagnosticsPage({ dataset, items, rows, diagnostics, corr, pro, 
     return { labels, matrix };
   }, [corr]);
 
+  const navItems = useMemo(
+    () => [
+      { id: 'diagnostics-overview', label: '概览', count: problems },
+      { id: 'diagnostics-issues', label: '问题清单', count: diagnostics.issues.length },
+      { id: 'diagnostics-missing', label: '缺失', count: diagnostics.missing.length },
+      { id: 'diagnostics-distribution', label: '分布', count: boxGroups.length },
+      { id: 'diagnostics-reliability', label: '信度与维度', count: diagnostics.groups.length },
+      { id: 'diagnostics-correlation', label: '相关', count: corr?.variables.length ?? 0 },
+    ],
+    [problems, diagnostics.issues.length, diagnostics.missing.length, boxGroups.length, diagnostics.groups.length, corr?.variables.length],
+  );
+  const [activeSection, setActiveSection] = useState('diagnostics-overview');
+  const navLockUntil = useRef(0);
+
+  useEffect(() => {
+    const sync = () => {
+      if (Date.now() < navLockUntil.current) return;
+      let current = navItems[0].id;
+      for (const item of navItems) {
+        const el = document.getElementById(item.id);
+        if (el && el.getBoundingClientRect().top <= 96) current = item.id;
+      }
+      if (window.scrollY > 0 && window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2) current = navItems[navItems.length - 1].id;
+      setActiveSection(current);
+    };
+    sync();
+    window.addEventListener('scroll', sync, { passive: true });
+    return () => window.removeEventListener('scroll', sync);
+  }, [navItems]);
+
+  const goToSection = (id: string) => {
+    navLockUntil.current = Date.now() + 450;
+    setActiveSection(id);
+    document.getElementById(id)?.scrollIntoView({ behavior: 'auto', block: 'start' });
+  };
+
   return (
     <div className="compare-wrap diagnostics-main">
-      <header className="work-head">
+      <div className="diagnostics-layout">
+        <aside className="diagnostics-nav" aria-label="诊断目录">
+          <p className="side-label">诊断目录</p>
+          <button type="button" className="diagnostics-back" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>
+            ↑ 回到顶部
+          </button>
+          {navItems.map((item) => (
+            <button key={item.id} type="button" className={activeSection === item.id ? 'active' : ''} onClick={() => goToSection(item.id)}>
+              <span>{item.label}</span>
+              {item.count > 0 && <b>{item.count}</b>}
+            </button>
+          ))}
+        </aside>
+        <div className="diagnostics-body">
+      <header className="work-head" id="diagnostics-overview">
         <h1 className="page-title">数据诊断</h1>
         {dataset.excludeUnfinished && <p className="work-meta">已排除 Finished=0 的未完成答卷。</p>}
       </header>
@@ -128,7 +178,7 @@ export function DiagnosticsPage({ dataset, items, rows, diagnostics, corr, pro, 
             ))}
           </section>
 
-          <section className="card">
+          <section className="card" id="diagnostics-issues">
             <h2>问题清单</h2>
             {diagnostics.issues.length === 0 ? (
               <p className="empty">没有发现明显问题。</p>
@@ -148,7 +198,7 @@ export function DiagnosticsPage({ dataset, items, rows, diagnostics, corr, pro, 
             )}
           </section>
 
-          <section className="card">
+          <section className="card" id="diagnostics-missing">
             <h2>缺失</h2>
             <div className="table-scroll">
               <table className="dist">
@@ -181,7 +231,7 @@ export function DiagnosticsPage({ dataset, items, rows, diagnostics, corr, pro, 
             </div>
           </section>
 
-          <section className="card">
+          <section className="card" id="diagnostics-distribution">
             <h2>分布</h2>
             {boxGroups.map((g) => (
               <div className="box-group" key={g.key}>
@@ -237,7 +287,7 @@ export function DiagnosticsPage({ dataset, items, rows, diagnostics, corr, pro, 
             </div>
           </section>
 
-          <section className="card">
+          <section className="card" id="diagnostics-reliability">
             <h2>信度与维度</h2>
             {diagnostics.groups.length === 0 ? (
               <p className="empty">还没有题组。把同一维度的题目合并成题组后，这里会出现 α、KMO 与 ω。</p>
@@ -289,7 +339,7 @@ export function DiagnosticsPage({ dataset, items, rows, diagnostics, corr, pro, 
             ))}
           </section>
 
-          <section className="card">
+          <section className="card" id="diagnostics-correlation">
             <h2>相关</h2>
             {corr && heatData ? (
               <>
@@ -307,6 +357,8 @@ export function DiagnosticsPage({ dataset, items, rows, diagnostics, corr, pro, 
               </p>
             )}
           </section>
+        </div>
+      </div>
     </div>
   );
 }

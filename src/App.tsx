@@ -87,6 +87,7 @@ export default function App() {
   datasetRef.current = dataset;
   // 一键 PDF 的进度；非空时按钮换成进度与取消。
   const [exportState, setExportState] = useState<{ done: number; total: number } | null>(null);
+  const [cancellingExport, setCancellingExport] = useState(false);
   const [pdfPreview, setPdfPreview] = useState<string[] | null>(null);
   const [pdfPreviewBusy, setPdfPreviewBusy] = useState(false);
   const [pdfPreviewError, setPdfPreviewError] = useState('');
@@ -271,15 +272,17 @@ export default function App() {
   const reportElement = () => document.querySelector<HTMLElement>('.report-wrap .page');
 
   // 报告页默认懒挂图表；真正导出/打印时才把全部图表挂上来并等待 SVG 就绪。
-  const prepareReportCharts = async () => {
+  const prepareReportCharts = async (shouldCancel?: () => boolean): Promise<boolean> => {
     setEagerReportCharts(true);
     await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
     const deadline = Date.now() + 15000;
     while (Date.now() < deadline) {
+      if (shouldCancel?.()) return false;
       const charts = Array.from(document.querySelectorAll<HTMLElement>('.report-wrap .chart'));
-      if (charts.length === 0 || charts.every((chart) => chart.querySelector('svg'))) return;
+      if (charts.length === 0 || charts.every((chart) => chart.querySelector('svg'))) return true;
       await new Promise((resolve) => setTimeout(resolve, 40));
     }
+    return !shouldCancel?.();
   };
   const exportHtml = async () => {
     if (exportState) return;
@@ -292,9 +295,11 @@ export default function App() {
     const el = reportElement();
     if (!el || exportState) return;
     cancelExport.current = false;
+    setCancellingExport(false);
     setExportState({ done: 0, total: 0 });
     try {
-      await prepareReportCharts();
+      const ready = await prepareReportCharts(() => cancelExport.current);
+      if (!ready) return;
       await exportReportPdf({
         element: el,
         title: title || '问卷分析报告',
@@ -304,6 +309,7 @@ export default function App() {
       });
     } finally {
       setExportState(null);
+      setCancellingExport(false);
     }
   };
   const previewPdf = async () => {
@@ -790,13 +796,21 @@ export default function App() {
                 {exportState ? (
                   <div className="export-progress" role="status">
                     <span>
-                      {exportState.done === 0 ? '正在准备 PDF…' : `正在生成 PDF ${exportState.done}/${exportState.total}`}
+                      {cancellingExport ? '正在取消…' : exportState.done === 0 ? '正在准备 PDF…' : `正在生成 PDF ${exportState.done}/${exportState.total}`}
                     </span>
                     <span className={`export-progress-track${exportState.total === 0 ? ' indeterminate' : ''}`} role="progressbar" aria-valuemin={0} aria-valuemax={Math.max(exportState.total, 1)} aria-valuenow={exportState.done}>
                       <span style={{ width: exportState.total === 0 ? '35%' : `${Math.min(100, (exportState.done / exportState.total) * 100)}%` }} />
                     </span>
-                    <button className="link" onClick={() => (cancelExport.current = true)}>
-                      取消
+                    <button
+                      type="button"
+                      className="link"
+                      disabled={cancellingExport}
+                      onClick={() => {
+                        cancelExport.current = true;
+                        setCancellingExport(true);
+                      }}
+                    >
+                      {cancellingExport ? '正在取消…' : '取消'}
                     </button>
                   </div>
                 ) : (
