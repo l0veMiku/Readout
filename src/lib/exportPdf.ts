@@ -29,6 +29,7 @@ async function renderPages(
   capture: Capture,
   onPage: (canvas: HTMLCanvasElement) => Promise<void>,
   shouldCancel?: () => boolean,
+  maxPages = Number.POSITIVE_INFINITY,
 ) {
   const host = document.createElement('div');
   host.className = 'pdf-host';
@@ -61,7 +62,7 @@ async function renderPages(
 
   try {
     while (queue.length > 0) {
-      if (shouldCancel?.()) return count;
+      if (shouldCancel?.() || count >= maxPages) return count;
       const node = queue.shift() as HTMLElement;
       const height = measure(node);
 
@@ -81,6 +82,7 @@ async function renderPages(
         await onPage(await capture(page, { width: PAGE_W, height: PAGE_H }));
         count++;
         page.remove();
+        if (count >= maxPages) return count;
         page = makePage();
         remaining = PAGE_H;
       }
@@ -110,12 +112,13 @@ async function renderPages(
         count++;
         slice.width = 0;
         slice.height = 0;
+        if (count >= maxPages) return count;
       }
       tall.width = 0;
       tall.height = 0;
     }
 
-    if (page.children.length > 0) {
+    if (page.children.length > 0 && count < maxPages) {
       await onPage(await capture(page, { width: PAGE_W, height: PAGE_H }));
       count++;
     }
@@ -169,4 +172,44 @@ export async function exportReportPdf({ element, title, scale = 2, onProgress, s
   if (shouldCancel?.() || pages === 0) return 'cancelled';
   pdf.save(reportFileName(title, 'pdf'));
   return 'saved';
+}
+
+
+export interface PdfPreviewOptions {
+  element: HTMLElement;
+  scale?: number;
+  maxPages?: number;
+  shouldCancel?: () => boolean;
+}
+
+// 只渲染前几页，给大报告一个快速预览；完整图片 PDF 仍由用户确认后生成。
+export async function previewReportPdf({ element, scale = 1.5, maxPages = 3, shouldCancel }: PdfPreviewOptions): Promise<string[]> {
+  await waitForFonts();
+  const { default: html2canvas } = await import('html2canvas');
+  const capture: Capture = (node, { width, height }) =>
+    html2canvas(node, {
+      width,
+      height,
+      scale,
+      backgroundColor: '#fff',
+      logging: false,
+      useCORS: false,
+      windowWidth: 1280,
+      windowHeight: Math.max(1000, height),
+    });
+
+  const pages: string[] = [];
+  await renderPages(
+    element,
+    scale,
+    capture,
+    async (canvas) => {
+      pages.push(canvas.toDataURL('image/jpeg', 0.9));
+      canvas.width = 0;
+      canvas.height = 0;
+    },
+    shouldCancel,
+    maxPages,
+  );
+  return pages;
 }

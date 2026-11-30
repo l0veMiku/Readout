@@ -34,7 +34,7 @@ import type { WorkspaceSnapshot } from './lib/snapshot.ts';
 import { formatDateTime } from './lib/text.ts';
 import { buildReportHtml } from './lib/exportHtml.ts';
 import { downloadText, reportFileName } from './lib/reportFile.ts';
-import { exportReportPdf } from './lib/exportPdf.ts';
+import { exportReportPdf, previewReportPdf } from './lib/exportPdf.ts';
 import { MAX_PDF_CHARTS } from './lib/limits.ts';
 import type { AIResult, Cleaning, Dataset, MissingCandidate, Question, QuestionType, ScoreMissing } from './types.ts';
 import { PRO_MODE_OFF } from './types.ts';
@@ -87,9 +87,11 @@ export default function App() {
   datasetRef.current = dataset;
   // 一键 PDF 的进度；非空时按钮换成进度与取消。
   const [exportState, setExportState] = useState<{ done: number; total: number } | null>(null);
+  const [pdfPreview, setPdfPreview] = useState<string[] | null>(null);
+  const [pdfPreviewBusy, setPdfPreviewBusy] = useState(false);
+  const [pdfPreviewError, setPdfPreviewError] = useState('');
   const [printOpen, setPrintOpen] = useState(false);
   const cancelExport = useRef(false);
-  const pdfBlockedRef = useRef(false);
 
   const latest = useRef(dataset);
   latest.current = dataset;
@@ -268,18 +270,33 @@ export default function App() {
   };
   const exportPdf = async () => {
     const el = reportElement();
-    if (!el || exportState || pdfBlockedRef.current) return;
+    if (!el || exportState) return;
     cancelExport.current = false;
     setExportState({ done: 0, total: 0 });
     try {
       await exportReportPdf({
         element: el,
         title: title || '问卷分析报告',
+        scale: pdfBlocked ? 1.25 : 2,
         onProgress: (done, total) => setExportState({ done, total }),
         shouldCancel: () => cancelExport.current,
       });
     } finally {
       setExportState(null);
+    }
+  };
+  const previewPdf = async () => {
+    const el = reportElement();
+    if (!el || pdfPreviewBusy) return;
+    setPdfPreviewBusy(true);
+    setPdfPreviewError('');
+    try {
+      const pages = await previewReportPdf({ element: el, maxPages: 3 });
+      setPdfPreview(pages);
+    } catch (e) {
+      setPdfPreviewError(e instanceof Error ? e.message : 'PDF 预览生成失败。');
+    } finally {
+      setPdfPreviewBusy(false);
     }
   };
   const startPrint = () => {
@@ -444,7 +461,6 @@ export default function App() {
     [analysis, stats],
   );
   const pdfBlocked = pdfChartCount > MAX_PDF_CHARTS;
-  pdfBlockedRef.current = pdfBlocked;
   const findings = useMemo(() => (analysis ? buildFindings(baseRows, analysis.questions, stats) : []), [analysis, baseRows, stats]);
   // 题组的信度：有两道以上量表子题时才有结果。反向标记一变，题目对象换新，这里跟着重算。
   const reliabilities = useMemo(() => {
@@ -763,23 +779,30 @@ export default function App() {
                     <button className="btn ghost" onClick={exportHtml} disabled={pendingIntervals > 0} title="自包含 HTML：内联样式与图表，断网可看">
                       导出 HTML
                     </button>
-                    <button
-                      className="btn ghost"
-                      onClick={exportPdf}
-                      disabled={pendingIntervals > 0 || pdfBlocked}
-                      title={pdfBlocked ? `当前有 ${pdfChartCount} 个图表，图片版 PDF 上限为 ${MAX_PDF_CHARTS} 个；请用打印或导出 HTML` : '图片版 PDF，文字不可选中；需要可选中文字请用打印'}
-                    >
-                      下载 PDF
-                    </button>
+                    {pdfBlocked ? (
+                      <button
+                        className="btn ghost"
+                        onClick={previewPdf}
+                        disabled={pendingIntervals > 0 || pdfPreviewBusy}
+                        title={`当前有 ${pdfChartCount} 个图表；先预览前 3 页，再决定是否生成完整图片 PDF`}
+                      >
+                        {pdfPreviewBusy ? '生成预览…' : '预览 PDF'}
+                      </button>
+                    ) : (
+                      <button className="btn ghost" onClick={exportPdf} disabled={pendingIntervals > 0} title="图片版 PDF，文字不可选中；需要可选中文字请用打印">
+                        下载 PDF
+                      </button>
+                    )}
                   </>
                 )}
               </div>
             </div>
             {pdfBlocked && (
               <p className="alert report-pending">
-                当前报告有 {pdfChartCount} 个图表，超过图片版 PDF 上限 {MAX_PDF_CHARTS} 个；请使用「打印 / 另存为 PDF」或导出 HTML。
+                当前报告有 {pdfChartCount} 个图表，图片版 PDF 较大；可先预览前 3 页，确认后再生成完整 PDF，或直接使用打印 / HTML。
               </p>
             )}
+            {pdfPreviewError && <p className="alert">{pdfPreviewError}</p>}
             {pendingIntervals > 0 && <p className="alert report-pending">还有 {pendingIntervals} 处 95% 区间在后台计算，算完后才能打印或导出。</p>}
             <Report dataset={analysis} stats={stats} findings={findings} title={title} aiResults={aiResults} comparison={comparison} correlation={corr} reliabilities={reliabilities} rows={baseRows} cleaning={cleaning} pro={pro} extras={extras} diagnostics={diagnostics} />
           </div>
@@ -854,6 +877,35 @@ export default function App() {
               <button type="button" className="btn primary" onClick={startPrint}>
                 继续打印
               </button>
+            </div>
+          </div>
+        </Modal>
+      )}
+
+      {pdfPreview && (
+        <Modal title="PDF 预览 · 前 3 页" wide onClose={() => setPdfPreview(null)}>
+          <div className="ai-form">
+            <p className="hint">这里是图片版 PDF 的前 3 页预览。完整报告仍建议用「打印 / 另存为 PDF」或导出 HTML。</p>
+            <div className="pdf-preview">
+              {pdfPreview.map((src, i) => <img key={i} src={src} alt={`PDF 预览第 ${i + 1} 页`} />)}
+            </div>
+            {pdfPreviewError && <p className="alert">{pdfPreviewError}</p>}
+            <div className="modal-actions">
+              <button type="button" className="btn ghost" onClick={() => setPdfPreview(null)}>
+                关闭
+              </button>
+              {pdfBlocked && (
+                <button
+                  type="button"
+                  className="btn primary"
+                  onClick={() => {
+                    setPdfPreview(null);
+                    void exportPdf();
+                  }}
+                >
+                  继续生成完整 PDF
+                </button>
+              )}
             </div>
           </div>
         </Modal>

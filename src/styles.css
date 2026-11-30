@@ -5224,3 +5224,21 @@ button {
   width: 100%;
   padding-bottom: 24px;
 }
+
+.pdf-preview {
+  display: grid;
+  gap: 16px;
+  max-height: 68vh;
+  overflow: auto;
+  padding: 4px;
+  background: var(--surface);
+}
+
+.pdf-preview img {
+  display: block;
+  width: 100%;
+  height: auto;
+  background: #fff;
+  border: 1px solid var(--line);
+  box-shadow: 0 1px 4px rgba(31, 41, 51, 0.08);
+}
