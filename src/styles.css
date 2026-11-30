@@ -4082,3 +4082,56 @@ button {
 .data-na {
   color: var(--ink-3);
 }
+
+.data-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 12px;
+  font-family: var(--sans);
+  font-size: 12px;
+}
+
+.data-search {
+  width: min(280px, 100%);
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  background: #fff;
+  padding: 6px 8px;
+  font-family: var(--sans);
+  font-size: 12px;
+}
+
+.data-toolbar select {
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  background: #fff;
+  padding: 6px 8px;
+  font-family: var(--sans);
+  font-size: 12px;
+}
+
+.data-range {
+  color: var(--ink-3);
+}
+
+.data-pager {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.data-empty {
+  text-align: center;
+  color: var(--ink-3);
+  padding: 28px 0;
+}
+
+.data-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: #fff;
+}

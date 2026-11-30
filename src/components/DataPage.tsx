@@ -5,6 +5,10 @@ import { suggestSchema } from '../lib/schemaReview.ts';
 import { applySemanticConfig, exportSemanticConfig, parseLabelRows, parseSemanticConfig } from '../lib/semanticsConfig.ts';
 import { downloadText, safeFileName } from '../lib/reportFile.ts';
 
+const DATA_PAGE_SIZE = 50;
+
+type RowFilter = 'all' | 'pending' | 'changed';
+
 interface DataPageProps {
   dataset: Dataset;
   rows: Record<string, string>[];
@@ -60,6 +64,9 @@ export function DataPage({ dataset, rows, onChangeType, onToggle, onToggleRevers
   const [mergeTitle, setMergeTitle] = useState('');
   const [bulkLabels, setBulkLabels] = useState('');
   const [notice, setNotice] = useState('');
+  const [query, setQuery] = useState('');
+  const [filter, setFilter] = useState<RowFilter>('all');
+  const [page, setPage] = useState(0);
   const candidateKey = (dataset.missingCandidates ?? []).map((c) => c.id).join('|');
 
   useEffect(() => {
@@ -73,8 +80,26 @@ export function DataPage({ dataset, rows, onChangeType, onToggle, onToggleRevers
   }, [dataset.missingCandidates]);
 
   const groupTitle = (groupId: string | undefined) => (groupId ? dataset.groups.find((g) => g.id === groupId)?.title ?? groupId : '');
-  const sampleKey = dataset.questions.map((q) => q.id).join('\u0000');
-  const sampleMap = useMemo(() => new Map(dataset.questions.map((q) => [q.id, samples(dataset, q.id)])), [dataset.rawRows, dataset.rows, sampleKey]);
+  const questionIdsKey = dataset.questions.map((q) => q.id).join('\u0000');
+  const isPending = (q: DataPageProps['dataset']['questions'][number]) => missingByQuestion.has(q.id) || typeSuggestions.has(q.id);
+  const isChanged = (q: DataPageProps['dataset']['questions'][number]) =>
+    q.schema?.source === 'user' || !!q.missingCodes?.length || !!q.valueLabels?.length || !!q.reversed || !!q.groupId || !q.included || (!!q.inferredType && q.inferredType !== q.type);
+  const filteredQuestions = useMemo(() => {
+    const needle = query.trim().toLowerCase();
+    return dataset.questions.filter((q) => {
+      if (filter === 'pending' && !isPending(q)) return false;
+      if (filter === 'changed' && !isChanged(q)) return false;
+      return !needle || `${q.title} ${q.rawTitle}`.toLowerCase().includes(needle);
+    });
+  }, [dataset.questions, query, filter, missingByQuestion, typeSuggestions]);
+  const pageCount = Math.max(1, Math.ceil(filteredQuestions.length / DATA_PAGE_SIZE));
+  const safePage = Math.min(page, pageCount - 1);
+  const pageQuestions = filteredQuestions.slice(safePage * DATA_PAGE_SIZE, (safePage + 1) * DATA_PAGE_SIZE);
+  const pageKey = pageQuestions.map((q) => q.id).join('\u0000');
+  const sampleMap = useMemo(() => new Map(pageQuestions.map((q) => [q.id, samples(dataset, q.id)])), [dataset.rawRows, dataset.rows, pageKey]);
+  useEffect(() => {
+    setPage(0);
+  }, [query, filter, questionIdsKey]);
   const mergeQuestions = dataset.questions.filter((q) => mergeSelected.has(q.id));
   const firstMerge = mergeQuestions[0];
   const toggleMerge = (id: string) =>
@@ -312,6 +337,33 @@ export function DataPage({ dataset, rows, onChangeType, onToggle, onToggleRevers
         </div>
       </details>
 
+      <div className="data-toolbar">
+        <input
+          className="data-search"
+          aria-label="搜索列"
+          placeholder="搜索列名…"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+        />
+        <select aria-label="筛选列" value={filter} onChange={(e) => setFilter(e.target.value as RowFilter)}>
+          <option value="all">全部列</option>
+          <option value="pending">待确认</option>
+          <option value="changed">已修改</option>
+        </select>
+        <span className="data-range">
+          显示 {filteredQuestions.length === 0 ? 0 : safePage * DATA_PAGE_SIZE + 1}–{Math.min((safePage + 1) * DATA_PAGE_SIZE, filteredQuestions.length)} / {filteredQuestions.length} 列
+        </span>
+        <div className="data-pager">
+          <button type="button" className="btn small ghost" disabled={safePage === 0} onClick={() => setPage((p) => Math.max(0, p - 1))}>
+            上一页
+          </button>
+          <span>{safePage + 1} / {pageCount}</span>
+          <button type="button" className="btn small ghost" disabled={safePage >= pageCount - 1} onClick={() => setPage((p) => Math.min(pageCount - 1, p + 1))}>
+            下一页
+          </button>
+        </div>
+      </div>
+
       <section className="card data-table-card">
         <div className="table-scroll">
           <table className="dist data-table">
@@ -329,7 +381,7 @@ export function DataPage({ dataset, rows, onChangeType, onToggle, onToggleRevers
               </tr>
             </thead>
             <tbody>
-              {dataset.questions.map((q) => {
+              {pageQuestions.map((q) => {
                 const suggestion = typeSuggestions.get(q.id);
                 const missing = missingByQuestion.get(q.id);
                 const group = groupTitle(q.groupId);
@@ -446,6 +498,11 @@ export function DataPage({ dataset, rows, onChangeType, onToggle, onToggleRevers
                   </tr>
                 );
               })}
+              {pageQuestions.length === 0 && (
+                <tr>
+                  <td colSpan={9} className="data-empty">没有匹配的列。</td>
+                </tr>
+              )}
             </tbody>
           </table>
         </div>
