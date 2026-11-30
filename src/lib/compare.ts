@@ -3,7 +3,7 @@ import { bootstrapIntervals, chisqCDF, logGamma, meanInterval, tCDF, tQuantile, 
 import type { Interval } from './intervals.ts';
 import { likertRanks, likertScore, numericValues, splitMulti } from './infer.ts';
 import { cramersV } from './effects.ts';
-import { mean, median, sampleSD } from './stats.ts';
+import { mean, median, sampleSD, valueLabel } from './stats.ts';
 import { formatNumber, formatP, formatRange, isAnswer } from './text.ts';
 
 const COMPARE_TYPES = new Set(['single', 'multi', 'scale', 'numeric']);
@@ -179,6 +179,8 @@ export function formatTest(test: TestResult): string {
 export interface CompareGroup {
   name: string;
   n: number;
+  // 原始分组值；name 可以换成用户定义标签，匹配仍要按 key。
+  key?: string;
 }
 
 export interface PropCell {
@@ -264,6 +266,8 @@ function phrases(groups: CompareGroup[], diffs: (Diff | null)[], unit: string, a
   return diffs.map((d, i) => (d ? diffPhrase(groups[i + 1].name, d, unit, amount) : null)).filter((p): p is string => p !== null);
 }
 
+const groupKey = (g: CompareGroup) => g.key ?? g.name;
+
 const pctPoints: Amount = (x) => formatNumber(x * 100, 1);
 
 // 把后台算好的各组中位数区间并回 compareQuestions(..., { deferBootstrap: true }) 的结果。
@@ -293,7 +297,10 @@ export function compareQuestions(group: Question, compare: Question, rows: Recor
   }
   const allGroups: CompareGroup[] = [...counts.entries()]
     .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'zh'))
-    .map(([name, n]) => ({ name, n }));
+    .map(([value, n]) => {
+      const label = valueLabel(group, value);
+      return { name: label, ...(label !== value ? { key: value } : {}), n };
+    });
   // 分组题若有一百个类别，逐个和基准组比较既没有信息量，也会把结论句写成一面墙。
   // 用样本量决定比较哪些组：太小的组（<max(1, 1%)）不参与，其余按人数取前 12。
   const totalN = allGroups.reduce((sum, g) => sum + g.n, 0);
@@ -330,7 +337,7 @@ export function compareQuestions(group: Question, compare: Question, rows: Recor
     };
     const perGroup = groups.map((g) =>
       picked
-        .filter((r) => (r[group.id] ?? '').trim() === g.name)
+        .filter((r) => (r[group.id] ?? '').trim() === groupKey(g))
         .map((r) => read(r[compare.id] ?? ''))
         .filter((v): v is number => v !== null),
     );
@@ -370,7 +377,7 @@ export function compareQuestions(group: Question, compare: Question, rows: Recor
 
   const grid = new Map<string, number[]>();
   for (const r of picked) {
-    const gi = groups.findIndex((g) => g.name === (r[group.id] ?? '').trim());
+    const gi = groups.findIndex((g) => groupKey(g) === (r[group.id] ?? '').trim());
     const options = compare.type === 'multi' ? splitMulti(r[compare.id] ?? '') : [(r[compare.id] ?? '').trim()];
     for (const opt of options) {
       const line = grid.get(opt) ?? groups.map(() => 0);
@@ -380,7 +387,8 @@ export function compareQuestions(group: Question, compare: Question, rows: Recor
   }
   const options = [...grid.entries()].sort((a, b) => b[1].reduce((s, x) => s + x, 0) - a[1].reduce((s, x) => s + x, 0) || a[0].localeCompare(b[0], 'zh'));
   const single = compare.type === 'single';
-  const rowsOut: CompareRow[] = options.map(([name, line]) => {
+  const rowsOut: CompareRow[] = options.map(([rawName, line]) => {
+    const name = valueLabel(compare, rawName);
     const cells: PropCell[] = line.map((count, gi) => ({
       kind: 'prop',
       count,

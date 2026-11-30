@@ -149,6 +149,20 @@ test('only a single-choice grouping question and a closed question can be compar
   assert.equal(compareQuestions(mk('g', 'scale'), mk('c', 'single'), []), null);
 });
 
+test('value labels apply to comparison groups and option rows without changing counts', () => {
+  const g = { ...mk('g', 'single'), valueLabels: [{ value: '甲', label: 'A 组' }, { value: '乙', label: 'B 组' }] };
+  const c = { ...mk('c', 'single'), valueLabels: [{ value: '满意', label: '满意选项' }, { value: '一般', label: '一般选项' }] };
+  const rows = [
+    ...Array.from({ length: 10 }, () => ({ g: '甲', c: '满意' })),
+    ...Array.from({ length: 10 }, () => ({ g: '乙', c: '一般' })),
+  ];
+  const r = compareQuestions(g, c, rows)!;
+  assert.deepEqual(r.groups.map(({ name, n }) => ({ name, n })), [{ name: 'A 组', n: 10 }, { name: 'B 组', n: 10 }]);
+  assert.deepEqual(r.rows.map((x) => x.name), ['满意选项', '一般选项']);
+  assert.match(r.sentence, /A 组|B 组/);
+  assert.doesNotMatch(r.sentence, /「甲」|「乙」/);
+});
+
 test('single-choice comparison: group counts, intervals, differences against the first group and one chi-square test', () => {
   const g = mk('g', 'single');
   const c = mk('c', 'single');
