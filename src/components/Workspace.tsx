@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useWindowVirtualizer } from '@tanstack/react-virtual';
 import type { AIResult, Dataset, Question, QuestionType, ScoreForm } from '../types.ts';
 import { TYPE_LABELS } from '../types.ts';
 import { computeStat, validRowCount } from '../lib/stats.ts';
@@ -49,28 +50,70 @@ interface WorkspaceProps {
   scoreFormsEnabled: boolean;
   proDistribution: boolean;
   proMissingRate: boolean;
+  jumpTo?: number | null;
+  onJumpDone?: () => void;
 }
 
-export function Workspace({ dataset, stats, findings, title, onTitle, onChangeType, onToggle, onMergeQuestions, onSplitGroup, onLoad, onLoadMany, onApplySchemaSuggestions, onConfirmSchemas, onToggleUnfinished, onDemo, aiResults, hasKey, onOpenSettings, onRun, reliabilities, extras, onToggleReversed, rows, cleaning, onOpenCleaning, onQuestionMap, scoreStates, onScore, onScoreForm, scoreFormsEnabled, proDistribution, proMissingRate }: WorkspaceProps) {
+export function Workspace({ dataset, stats, findings, title, onTitle, onChangeType, onToggle, onMergeQuestions, onSplitGroup, onLoad, onLoadMany, onApplySchemaSuggestions, onConfirmSchemas, onToggleUnfinished, onDemo, aiResults, hasKey, onOpenSettings, onRun, reliabilities, extras, onToggleReversed, rows, cleaning, onOpenCleaning, onQuestionMap, scoreStates, onScore, onScoreForm, scoreFormsEnabled, proDistribution, proMissingRate, jumpTo, onJumpDone }: WorkspaceProps) {
   const [navOpen, setNavOpen] = useState(false);
   const [error, setError] = useState('');
   const [mergeFrom, setMergeFrom] = useState<Question | null>(null);
   const included = dataset.questions.filter((q) => q.included);
+  const ignored = dataset.questions.filter((q) => !q.included);
   const uncertain = included.filter((q) => q.schema && q.schema.confidence !== 'high' && !q.schema.confirmed);
   const finishedQ = dataset.questions.find((q) => q.rawTitle.trim() === 'Finished');
   const unfinishedCount = finishedQ ? dataset.rows.filter((r) => (r[finishedQ.id] ?? '').trim() === '0').length : 0;
   const items = includedItems(dataset);
-  const ignored = dataset.questions.filter((q) => !q.included);
+  const cardsRef = useRef<HTMLDivElement>(null);
+  const [scrollMargin, setScrollMargin] = useState(0);
+  const [flashIndex, setFlashIndex] = useState<number | null>(null);
+  const flashTimer = useRef<number | undefined>(undefined);
+
+  useLayoutEffect(() => {
+    const el = cardsRef.current;
+    if (!el) return;
+    const measure = () => setScrollMargin(el.getBoundingClientRect().top + window.scrollY);
+    measure();
+    window.addEventListener('resize', measure);
+    return () => window.removeEventListener('resize', measure);
+  }, [items.length]);
+
+  const virtualizer = useWindowVirtualizer({
+    count: items.length,
+    estimateSize: () => 620,
+    overscan: 4,
+    scrollMargin,
+  });
+
+  useEffect(() => () => window.clearTimeout(flashTimer.current), []);
+
+  const flash = (index: number) => {
+    setFlashIndex(index);
+    window.clearTimeout(flashTimer.current);
+    flashTimer.current = window.setTimeout(() => setFlashIndex(null), 1600);
+  };
+
+  const jump = (index: number) => {
+    setNavOpen(false);
+    virtualizer.scrollToIndex(index, { align: 'start', behavior: 'smooth' });
+    flash(index);
+  };
+
+  useEffect(() => {
+    if (jumpTo === null || jumpTo === undefined || scrollMargin === 0) return;
+    const id = requestAnimationFrame(() => {
+      jump(jumpTo);
+      onJumpDone?.();
+    });
+    return () => cancelAnimationFrame(id);
+    // jump is derived from the current virtualizer and stays stable for this navigation.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [jumpTo, scrollMargin]);
   const openQuestions = included.filter((q) => q.type === 'open');
   const openAnswers = openQuestions.reduce((s, q) => s + (stats[q.id]?.n ?? 0), 0);
   const aiDone = openQuestions.filter((q) => aiResults[q.id]).length;
   const groupCount = items.filter((item) => item.kind === 'group').length;
   const scoreCount = scoreStates.filter((s) => s.missing).length;
-
-  const jump = (i: number) => {
-    setNavOpen(false);
-    document.getElementById(`card-${i}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  };
 
   return (
     <div className="workspace">
@@ -242,9 +285,20 @@ export function Workspace({ dataset, stats, findings, title, onTitle, onChangeTy
         </section>
 
         <h2 className="section-label">逐题分析</h2>
-        <div className="cards">
-          {items.map((item, i) =>
-            item.kind === 'group' ? (
+        <div className="cards virtual-cards" ref={cardsRef} style={{ height: virtualizer.getTotalSize() }}>
+          {virtualizer.getVirtualItems().map((virtual) => {
+            const item = items[virtual.index];
+            if (!item) return null;
+            const i = virtual.index;
+            return (
+              <div
+                key={item.kind === 'group' ? item.group.id : item.question.id}
+                data-index={virtual.index}
+                ref={virtualizer.measureElement}
+                className={`virtual-card${flashIndex === i ? ' card-flash' : ''}`}
+                style={{ transform: `translateY(${virtual.start - scrollMargin}px)` }}
+              >
+            {item.kind === 'group' ? (
               <GroupCard
                 key={item.group.id}
                 index={i}
@@ -291,8 +345,10 @@ export function Workspace({ dataset, stats, findings, title, onTitle, onChangeTy
                   </label>
                 )}
               </QuestionCard>
-            ),
-          )}
+            )}
+              </div>
+            );
+          })}
         </div>
         {included.length === 0 && <p className="empty">所有题目都被忽略了，在左侧「未纳入分析的列」里可以恢复。</p>}
       </main>

@@ -5209,3 +5209,18 @@ button {
 .report-wrap .chart {
   animation: none;
 }
+
+/* 工作台题目卡片虚拟列表：只挂载视口附近的项目。 */
+.cards.virtual-cards {
+  position: relative;
+  display: block;
+  gap: 0;
+}
+
+.cards.virtual-cards > .virtual-card {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  padding-bottom: 24px;
+}

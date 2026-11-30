@@ -18,6 +18,7 @@
   },
   "dependencies": {
     "@e965/xlsx": "0.20.3",
+    "@tanstack/react-virtual": "^3.14.30",
     "echarts": "6.1.0",
     "html2canvas": "^1.4.1",
     "jspdf": "^4.2.1",

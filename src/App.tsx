@@ -181,19 +181,6 @@ export default function App() {
     go('workspace');
   };
 
-  useEffect(() => {
-    if (view !== 'workspace' || pendingJump === null) return;
-    const id = requestAnimationFrame(() => {
-      const el = document.getElementById(`card-${pendingJump}`);
-      setPendingJump(null);
-      if (!el) return;
-      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      el.classList.add('card-flash');
-      window.setTimeout(() => el.classList.remove('card-flash'), 1600);
-    });
-    return () => cancelAnimationFrame(id);
-  }, [view, pendingJump]);
-
   const loadQuestionMap = async (file: File) => {
     const { text } = decodeText(await file.arrayBuffer());
     const map = parseQualtricsQuestions(text);
@@ -676,6 +663,8 @@ export default function App() {
         ) : showWorkspace && analysis ? (
           <Workspace
             dataset={analysis}
+            jumpTo={pendingJump}
+            onJumpDone={() => setPendingJump(null)}
             stats={stats}
             findings={findings}
             title={title}
