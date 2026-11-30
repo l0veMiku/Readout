@@ -5391,3 +5391,38 @@ button {
     border-bottom-color: var(--accent);
   }
 }
+
+/* 下滚时由布局侧栏标出当前题目；只动伪元素的透明度和缩放，不触发布局。 */
+.side-list button {
+  position: relative;
+  transition: background-color 120ms ease, color 160ms ease;
+}
+
+.side-list button::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 7px;
+  bottom: 7px;
+  width: 2px;
+  border-radius: 999px;
+  background: var(--accent);
+  opacity: 0;
+  transform: scaleY(0.35);
+  transform-origin: center;
+  transition: opacity 140ms ease, transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.side-list button.active {
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.side-list button.active::before {
+  opacity: 1;
+  transform: scaleY(1);
+}
+
+.side-list button.active .side-title {
+  font-weight: 600;
+}

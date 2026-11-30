@@ -66,6 +66,8 @@ export function Workspace({ dataset, stats, findings, title, onTitle, onChangeTy
   const items = includedItems(dataset);
   const cardsRef = useRef<HTMLDivElement>(null);
   const [scrollMargin, setScrollMargin] = useState(0);
+  const [activeIndex, setActiveIndex] = useState(0);
+  const activeNavRef = useRef<HTMLButtonElement | null>(null);
   const [flashIndex, setFlashIndex] = useState<number | null>(null);
   const flashTimer = useRef<number | undefined>(undefined);
 
@@ -99,6 +101,44 @@ export function Workspace({ dataset, stats, findings, title, onTitle, onChangeTy
     scrollMargin,
   });
 
+
+  useEffect(() => {
+    let frame = 0;
+    const syncActive = () => {
+      const cards = cardsRef.current?.querySelectorAll<HTMLElement>('.virtual-card[data-index]');
+      if (!cards?.length) return;
+      let next = 0;
+      for (const card of cards) {
+        if (card.getBoundingClientRect().top <= 128) next = Number(card.dataset.index);
+        else break;
+      }
+      if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2) next = items.length - 1;
+      setActiveIndex((prev) => (prev === next ? prev : next));
+    };
+    const onScroll = () => {
+      if (frame) return;
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        syncActive();
+      });
+    };
+    syncActive();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll);
+    return () => {
+      if (frame) cancelAnimationFrame(frame);
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onScroll);
+    };
+  }, [items.length]);
+
+  useEffect(() => {
+    const btn = activeNavRef.current;
+    const side = btn?.closest<HTMLElement>('.sidebar');
+    if (!btn || !side) return;
+    const top = btn.offsetTop - side.clientHeight / 2 + btn.offsetHeight / 2;
+    side.scrollTo({ top: Math.max(0, top), behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  }, [activeIndex]);
   useEffect(() => () => window.clearTimeout(flashTimer.current), []);
 
   const flash = (index: number) => {
@@ -109,6 +149,7 @@ export function Workspace({ dataset, stats, findings, title, onTitle, onChangeTy
 
   const jump = (index: number) => {
     setNavOpen(false);
+    setActiveIndex(index);
     virtualizer.scrollToIndex(index, { align: 'start', behavior: 'smooth' });
     flash(index);
   };
@@ -137,7 +178,7 @@ export function Workspace({ dataset, stats, findings, title, onTitle, onChangeTy
           {items.map((item, i) =>
             item.kind === 'group' ? (
               <li key={item.group.id} className="side-group">
-                <button onClick={() => jump(i)}>
+                <button ref={activeIndex === i ? activeNavRef : undefined} className={activeIndex === i ? 'active' : ''} aria-current={activeIndex === i ? 'location' : undefined} onClick={() => jump(i)}>
                   <span className="dot dot-group" />
                   <span className="side-title">{item.group.title}</span>
                   <span className="side-type">题组</span>
@@ -155,7 +196,7 @@ export function Workspace({ dataset, stats, findings, title, onTitle, onChangeTy
               </li>
             ) : (
               <li key={item.question.id}>
-                <button onClick={() => jump(i)}>
+                <button ref={activeIndex === i ? activeNavRef : undefined} className={activeIndex === i ? 'active' : ''} aria-current={activeIndex === i ? 'location' : undefined} onClick={() => jump(i)}>
                   <span className={`dot dot-${item.question.type}`} />
                   <span className="side-title">{item.question.title}</span>
                   <span className="side-type">{TYPE_LABELS[item.question.type]}</span>
