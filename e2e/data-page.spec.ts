@@ -9,7 +9,7 @@ test('unified data page confirms missing codes without a modal', async ({ page }
   await page.getByRole('button', { name: '数据', exact: true }).click();
   await expect(page.locator('.data-page')).toBeVisible();
   await expect(page.getByText('疑似未答码')).toBeVisible();
-  await page.getByRole('button', { name: '按选中项处理' }).click();
+  await page.getByRole('button', { name: '应用' }).first().click();
 
   await page.locator('.data-table tbody tr').first().click();
   await expect(page.locator('.data-inspector select')).toHaveValue('scale');

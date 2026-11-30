@@ -89,17 +89,11 @@ export function DataPage({
   const [mergeTitle, setMergeTitle] = useState('');
   const [bulkLabels, setBulkLabels] = useState('');
   const [notice, setNotice] = useState('');
-  const [selected, setSelected] = useState<Set<string>>(() => new Set(dataset.missingCandidates?.map((c) => c.id) ?? []));
 
   const schemaKey = dataset.questions.map((q) => `${q.id}\t${q.rawTitle}\t${q.type}\t${q.groupId ?? ''}\t${q.included}\t${(q.missingCodes ?? []).join(',')}`).join('\n');
   const suggestions = useMemo(() => suggestSchema(dataset, rows), [schemaKey, rows]);
   const groupSuggestions = suggestions.filter((s) => s.kind === 'group');
   const typeSuggestions = new Map(suggestions.filter((s) => s.kind === 'type').map((s) => [s.questionId, s]));
-  const candidateKey = (dataset.missingCandidates ?? []).map((c) => c.id).join('|');
-
-  useEffect(() => {
-    setSelected(new Set(dataset.missingCandidates?.map((c) => c.id) ?? []));
-  }, [candidateKey]);
 
   const missingByQuestion = useMemo(() => {
     const map = new Map<string, string[]>();
@@ -202,10 +196,7 @@ export function DataPage({
       </header>
 
       <p className="hint">
-        自动推断只负责建议。先在列页看整体结构，再点一列打开右侧语义检查器；题组相关操作在「题组」页。
-      </p>
-      <p className="hint data-sample-note">
-        「原始列 / 样例」只显示每列最多 6 个不同值，长文本会截断；这不是全部答卷，也不展示完整原始表。
+        自动推断只负责建议；点击一行打开右侧语义检查器。样例值只放在检查器里；题组请到「题组」页。
       </p>
       {notice && <p className="alert">{notice}</p>}
 
@@ -221,26 +212,14 @@ export function DataPage({
       {tab === 'columns' && (
         <>
           {(dataset.missingCandidates ?? []).length > 0 && (
-            <section className="card data-suggestions">
+            <section className="data-missing-notice">
               <h2>疑似未答码</h2>
               <p className="hint">确认后只清空下列列中的指定码；不确认则保持原值。可以只选其中几组。</p>
               {(dataset.missingCandidates ?? []).map((candidate) => {
                 const first = candidate.questionIds[0];
                 const last = candidate.questionIds[candidate.questionIds.length - 1];
                 return (
-                  <label key={candidate.id} className="structure-suggestion data-candidate">
-                    <input
-                      type="checkbox"
-                      checked={selected.has(candidate.id)}
-                      onChange={() =>
-                        setSelected((prev) => {
-                          const next = new Set(prev);
-                          if (next.has(candidate.id)) next.delete(candidate.id);
-                          else next.add(candidate.id);
-                          return next;
-                        })
-                      }
-                    />
+                  <div key={candidate.id} className="structure-suggestion data-candidate">
                     <div>
                       <div className="structure-suggest-head">
                         <b className="structure-suggest-title">{first}–{last}</b>
@@ -248,19 +227,10 @@ export function DataPage({
                       </div>
                       <p className="structure-evidence">候选码：{candidate.codes.join(' / ')} · {candidate.evidence.join(' · ')}</p>
                     </div>
-                  </label>
+                    <button type="button" className="btn primary" onClick={() => onApplyMissing([candidate])}>应用</button>
+                  </div>
                 );
               })}
-              <div className="data-actions">
-                <button
-                  type="button"
-                  className="btn primary"
-                  disabled={selected.size === 0}
-                  onClick={() => onApplyMissing((dataset.missingCandidates ?? []).filter((c) => selected.has(c.id)))}
-                >
-                  按选中项处理
-                </button>
-              </div>
             </section>
           )}
 
@@ -289,7 +259,7 @@ export function DataPage({
                     <tr>
                       <th>选</th>
                       <th>纳入</th>
-                      <th>原始列 / 样例</th>
+                      <th>原始列</th>
                       <th>语义摘要</th>
                       <th>状态</th>
                     </tr>
@@ -324,7 +294,6 @@ export function DataPage({
                           </td>
                           <td>
                             <b>{q.rawTitle}</b>
-                            <div className="data-samples">{(sampleMap.get(q.id) ?? []).map((v) => <span key={v}>{v}</span>)}</div>
                           </td>
                           <td>
                             <div className="data-semantic-summary">
@@ -338,7 +307,6 @@ export function DataPage({
                           </td>
                           <td>
                             <span className={`data-status data-status-${status.kind}`}>{status.label}</span>
-                            <button type="button" className="link data-open-column" onClick={() => open(q.id)}>编辑</button>
                           </td>
                         </tr>
                       );
@@ -502,7 +470,7 @@ export function DataPage({
           )}
 
           {groupSuggestions.length > 0 && (
-            <section className="card data-suggestions">
+            <section className="data-missing-notice">
               <h2>建议题组</h2>
               {groupSuggestions.map((s) => (
                 <div key={s.id} className="structure-suggestion">

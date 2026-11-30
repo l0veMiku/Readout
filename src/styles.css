@@ -4750,3 +4750,282 @@ button {
 .data-topbar .topbar-nav button:hover {
   background: #f8fafc;
 }
+
+/* 数据页层次修正：更少的盒子、更大的行距、把低频操作收进局部区域 */
+
+.data-page {
+  max-width: 1400px;
+  padding: 24px 32px 64px;
+}
+
+.data-head {
+  margin-bottom: 16px;
+  padding-bottom: 16px;
+}
+
+.data-head h1 {
+  font-size: 24px;
+  line-height: 1.25;
+}
+
+.data-head .work-meta {
+  font-size: 12px;
+}
+
+.data-kicker {
+  font-size: 10px;
+  letter-spacing: 0.08em;
+}
+
+.data-kpis {
+  gap: 12px;
+  margin-top: 14px;
+}
+
+.data-kpis span {
+  padding: 10px 12px;
+  font-size: 11px;
+}
+
+.data-kpis b {
+  font-size: 20px;
+}
+
+.data-page .hint {
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.data-page .data-tabs {
+  margin: 16px 0 12px;
+}
+
+.data-page .data-tabs button {
+  padding: 8px 16px;
+  font-size: 12px;
+  letter-spacing: 0.02em;
+}
+
+.data-page .data-missing-notice {
+  margin: 0 0 14px;
+  padding: 10px 12px;
+  border: 1px solid var(--dp-line);
+  border-left: 3px solid var(--dp-blue);
+  border-radius: 4px;
+  background: #f8fafc;
+}
+
+.data-page .data-missing-notice h2 {
+  margin: 0 0 4px;
+  color: var(--dp-ink);
+  font-family: var(--sans);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.data-page .data-missing-notice > .hint {
+  margin: 0;
+  font-size: 11px;
+}
+
+.data-page .data-missing-notice .structure-suggestion {
+  padding: 8px 0 2px;
+  border-top: 0;
+}
+
+.data-page .data-missing-notice .data-actions {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--dp-line);
+}
+
+.data-page .data-toolbar {
+  margin-bottom: 10px;
+  padding: 0 0 8px;
+}
+
+.data-page .data-search,
+.data-page .data-toolbar select {
+  height: 30px;
+  font-size: 12px;
+}
+
+.data-page .data-layout {
+  gap: 16px;
+}
+
+.data-page .data-layout.has-inspector {
+  grid-template-columns: minmax(0, 1fr) 340px;
+}
+
+.data-page .data-table-card {
+  border-radius: 4px;
+}
+
+.data-page .data-table {
+  font-size: 12px;
+}
+
+.data-page .data-table th {
+  height: 34px;
+  padding: 0 12px;
+  font-size: 10px;
+}
+
+.data-page .data-table td {
+  height: 40px;
+  padding: 6px 12px;
+  font-size: 12px;
+}
+
+.data-page .data-table td b {
+  font-size: 12px;
+}
+
+.data-page .data-samples {
+  gap: 3px;
+  margin-top: 4px;
+}
+
+.data-page .data-samples span {
+  padding: 0 5px;
+  font-size: 10px;
+}
+
+.data-page .data-semantic-summary {
+  gap: 4px 8px;
+  font-size: 11px;
+}
+
+.data-page .data-semantic-summary b {
+  font-size: 11px;
+}
+
+.data-page .data-status {
+  padding: 3px 7px;
+  font-size: 10px;
+}
+
+.data-page .data-inferred {
+  margin-top: 3px;
+  font-size: 9.5px;
+}
+
+.data-page .data-inspector {
+  padding: 16px;
+}
+
+.data-page .data-inspector h2 {
+  font-size: 16px;
+}
+
+.data-page .data-inspector-fields {
+  gap: 10px;
+}
+
+.data-page .data-inspector-fields > label > span,
+.data-page .data-inspector-group > span {
+  font-size: 10.5px;
+  letter-spacing: 0.04em;
+}
+
+.data-page .data-inspector-fields input:not([type='checkbox']),
+.data-page .data-inspector-fields select {
+  height: 30px;
+  font-size: 12px;
+}
+
+.data-page .data-inspector-fields .data-check span {
+  font-size: 12px;
+}
+
+.data-page .data-inspector-group {
+  font-size: 12px;
+}
+
+.data-page .data-group-card {
+  padding: 14px 16px;
+}
+
+.data-page .data-group-card .data-group-input {
+  height: 30px;
+  font-size: 14px;
+}
+
+.data-page .data-group-order-list li {
+  min-height: 34px;
+}
+
+.data-page .data-group-order-name {
+  font-size: 12px;
+}
+
+.data-page .data-move {
+  width: 26px;
+  height: 26px;
+}
+
+.data-page .data-group-order-head > span {
+  font-size: 10.5px;
+}
+
+@media (max-width: 1000px) {
+  .data-page .data-layout.has-inspector {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 640px) {
+  .data-page {
+    padding: 16px 16px 40px;
+  }
+
+  .data-head h1 {
+    font-size: 22px;
+  }
+
+  .data-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* 缺失码候选：每行就地处理，按钮不再漂到页面右侧。 */
+.data-page .data-missing-notice .data-candidate {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+}
+
+.data-page .data-missing-notice .data-candidate .btn {
+  flex: 0 0 auto;
+}
+
+@media (max-width: 640px) {
+  .data-page .data-missing-notice .data-candidate {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .data-page .data-missing-notice .data-candidate .btn {
+    justify-self: start;
+  }
+}
+
+/* 缺失码建议是一段局部问题，不铺满整行。 */
+.data-page .data-missing-notice {
+  width: fit-content;
+  max-width: 100%;
+}
+
+.data-page .data-missing-notice .data-candidate {
+  min-width: 0;
+}
+
+.data-page .data-missing-notice .data-candidate > div {
+  min-width: 0;
+}
+
+.data-page .data-missing-notice .data-candidate .btn {
+  align-self: center;
+}
