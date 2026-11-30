@@ -4074,3 +4074,11 @@ button {
   line-height: 1.6;
   resize: vertical;
 }
+
+.data-sample-note {
+  margin-top: -4px;
+}
+
+.data-na {
+  color: var(--ink-3);
+}

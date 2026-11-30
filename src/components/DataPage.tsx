@@ -134,6 +134,9 @@ export function DataPage({ dataset, rows, onChangeType, onToggle, onToggleRevers
       <p className="hint">
         自动推断只负责建议。这里可以逐列改题型、纳入状态、缺失码、值标签、多选分隔符、题组和反向计分；改完直接回到工作台看结果。
       </p>
+      <p className="hint data-sample-note">
+        「原始列 / 样例」只显示每列最多 6 个不同值，长文本会截断；这不是全部答卷，也不展示完整原始表。完整分布和统计请回工作台查看。
+      </p>
       {notice && <p className="alert">{notice}</p>}
 
       {(dataset.missingCandidates ?? []).length > 0 && (
@@ -396,13 +399,17 @@ export function DataPage({ dataset, rows, onChangeType, onToggle, onToggleRevers
                       />
                     </td>
                     <td>
-                      <input
-                        className="data-labels-input"
-                        aria-label={`${q.rawTitle} 的值标签`}
-                        value={(q.valueLabels ?? []).map((x) => `${x.value}=${x.label}`).join('; ')}
-                        placeholder="1=男; 2=女"
-                        onChange={(e) => onChangeLabels(q.id, parseLabels(e.target.value))}
-                      />
+                      {q.type === 'single' || q.type === 'multi' || q.type === 'scale' ? (
+                        <input
+                          className="data-labels-input"
+                          aria-label={`${q.rawTitle} 的值标签`}
+                          value={(q.valueLabels ?? []).map((x) => `${x.value}=${x.label}`).join('; ')}
+                          placeholder={q.type === 'scale' ? '如 1=低; 5=高' : '如 1=男; 2=女'}
+                          onChange={(e) => onChangeLabels(q.id, parseLabels(e.target.value))}
+                        />
+                      ) : (
+                        <span className="data-na">—</span>
+                      )}
                     </td>
                     <td>
                       {group ? (
