@@ -22,7 +22,7 @@ export function CIRange({ ci, digits = 1, pct = false, pending = false }: { ci: 
   return <span className="ci">95% 区间 {pct ? formatPctCI(ci) : formatCI(ci, digits)}</span>;
 }
 
-function ChartFor({ stat }: { stat: Stat }) {
+function ChartFor({ stat, eager }: { stat: Stat; eager?: boolean }) {
   // 数值题的区间在后台补上时 bins 不变，图表不必重建。
   const chartKey = stat.kind === 'numeric' ? stat.bins : stat;
   const bars = useMemo(() => (stat.kind === 'single' || stat.kind === 'multi' ? capBars(stat.options) : null), [chartKey]);
@@ -36,7 +36,7 @@ function ChartFor({ stat }: { stat: Stat }) {
   if (!built) return null;
   return (
     <>
-      <Chart option={built.option} height={built.height} />
+      <Chart option={built.option} height={built.height} eager={eager} />
       {bars && bars.omitted > 0 && <p className="chart-note">图表只画前 12 项，其余 {bars.omitted} 项见下方表格。</p>}
     </>
   );
@@ -215,12 +215,13 @@ interface GroupBodyProps {
   onToggleReversed?: (id: string) => void;
   // 专业模式的信度扩展：α 区间、KMO、Bartlett、单因子 ω；没启用时为空。
   extras?: ReliabilityExtras | null;
+  eagerCharts?: boolean;
 }
 
 const plain = (x: number) => String(Number.isInteger(x) ? x : x.toFixed(2));
 const three = (x: number | null) => (x === null ? '—' : x.toFixed(3));
 
-export function GroupBody({ questions, stats, reliability: rel, onToggleReversed, extras }: GroupBodyProps) {
+export function GroupBody({ questions, stats, reliability: rel, onToggleReversed, extras, eagerCharts }: GroupBodyProps) {
   const rows = questions.flatMap((q) => (stats[q.id] ? [{ q, stat: stats[q.id] }] : []));
   const means: { name: string; value: number; ci: { lower: number; upper: number } | null }[] = [];
   for (const { q, stat } of rows) {
@@ -250,7 +251,7 @@ export function GroupBody({ questions, stats, reliability: rel, onToggleReversed
     <>
       {chart && (
         <div className="group-chart">
-          <Chart option={chart.option} height={chart.height} />
+          <Chart option={chart.option} height={chart.height} eager={eagerCharts} />
         </div>
       )}
       {rows.some(({ stat }) => sampleNote(stat.n)) && <p className="sample-note">部分子项的有效回答不足 30 条，均值和区间较宽。</p>}
@@ -482,10 +483,10 @@ function ScoreControls({ score, onScore }: { score: ScoreState; onScore: (groupI
   );
 }
 
-export function QuestionBody({ stat, bare, emptyHint }: { stat: Stat; bare?: boolean; emptyHint?: string }) {
+export function QuestionBody({ stat, bare, emptyHint, eagerCharts }: { stat: Stat; bare?: boolean; emptyHint?: string; eagerCharts?: boolean }) {
   if (stat.n === 0) return <p className="empty">{emptyHint ?? '这道题没有有效回答，无法统计。可以把它改成「元数据」或直接忽略。'}</p>;
   const table = <DistributionTable stat={stat} />;
-  const chart = <ChartFor stat={stat} />;
+  const chart = <ChartFor stat={stat} eager={eagerCharts} />;
   const note = sampleNote(stat.n);
   return (
     <>

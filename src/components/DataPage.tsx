@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import type { Dataset, MissingCandidate, Question, QuestionType } from '../types.ts';
 import { QUESTION_TYPES, TYPE_LABELS } from '../types.ts';
 import { suggestSchema } from '../lib/schemaReview.ts';
@@ -83,6 +83,7 @@ export function DataPage({
   const [tab, setTab] = useState<DataTab>('columns');
   const [activeId, setActiveId] = useState<string | null>(null);
   const [query, setQuery] = useState('');
+  const deferredQuery = useDeferredValue(query);
   const [filter, setFilter] = useState<RowFilter>('all');
   const [page, setPage] = useState(0);
   const [mergeSelected, setMergeSelected] = useState<Set<string>>(() => new Set());
@@ -107,13 +108,13 @@ export function DataPage({
   const isChanged = (q: Question) =>
     q.schema?.source === 'user' || !!q.missingCodes?.length || !!q.valueLabels?.length || !!q.reversed || !!q.groupId || !q.included || (!!q.inferredType && q.inferredType !== q.type);
   const filteredQuestions = useMemo(() => {
-    const needle = query.trim().toLowerCase();
+    const needle = deferredQuery.trim().toLowerCase();
     return dataset.questions.filter((q) => {
       if (filter === 'pending' && !isPending(q)) return false;
       if (filter === 'changed' && !isChanged(q)) return false;
       return !needle || `${q.title} ${q.rawTitle}`.toLowerCase().includes(needle);
     });
-  }, [dataset.questions, query, filter, missingByQuestion, typeSuggestions]);
+  }, [dataset.questions, deferredQuery, filter, missingByQuestion, typeSuggestions]);
   const pageCount = Math.max(1, Math.ceil(filteredQuestions.length / DATA_PAGE_SIZE));
   const safePage = Math.min(page, pageCount - 1);
   const pageQuestions = filteredQuestions.slice(safePage * DATA_PAGE_SIZE, (safePage + 1) * DATA_PAGE_SIZE);

@@ -45,7 +45,7 @@ const QuestionSections = memo(function QuestionSections({ dataset, stats, reliab
               <span className="tag">题组</span>
             </h3>
             <p className="stat-line">题组共 {item.questions.length} 个子项，分别统计如下。</p>
-            <GroupBody questions={item.questions} stats={stats} reliability={reliabilities[item.group.id] ?? null} extras={extras[item.group.id] ?? null} />
+            <GroupBody questions={item.questions} stats={stats} reliability={reliabilities[item.group.id] ?? null} extras={extras[item.group.id] ?? null} eagerCharts />
           </section>
         ) : (
           (() => {
@@ -66,7 +66,7 @@ const QuestionSections = memo(function QuestionSections({ dataset, stats, reliab
                 ) : (
                   <>
                     <p className="stat-line">{apaTables ? apaLine(stat, !!q.derived) : sentence(stat, !!q.derived)}</p>
-                    <QuestionBody stat={stat} bare />
+                    <QuestionBody stat={stat} bare eagerCharts />
                   </>
                 )}
                 {q.type === 'open' && stat.n > 0 &&

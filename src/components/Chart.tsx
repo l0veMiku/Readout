@@ -1,12 +1,48 @@
 import * as echarts from 'echarts/core';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ChartOption } from '../lib/charts.ts';
 
-export function Chart({ option, height, width }: { option: ChartOption; height: number; width?: number }) {
+interface ChartProps {
+  option: ChartOption;
+  height: number;
+  width?: number;
+  /**
+   * Report/print charts must exist even when they are outside the viewport.
+   * Interactive pages lazy-mount them when they approach the viewport.
+   */
+  eager?: boolean;
+}
+
+export function Chart({ option, height, width, eager = false }: ChartProps) {
   const ref = useRef<HTMLDivElement>(null);
   const chart = useRef<echarts.ECharts | null>(null);
+  const [visible, setVisible] = useState(eager);
 
   useEffect(() => {
+    if (eager) {
+      setVisible(true);
+      return;
+    }
+    const el = ref.current;
+    if (!el) return;
+    if (typeof IntersectionObserver === 'undefined') {
+      setVisible(true);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry.isIntersecting) return;
+        setVisible(true);
+        observer.disconnect();
+      },
+      { rootMargin: '320px 0px' },
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [eager]);
+
+  useEffect(() => {
+    if (!visible) return;
     const el = ref.current;
     if (!el) return;
     const instance = echarts.init(el, undefined, { renderer: 'svg' });
@@ -25,9 +61,10 @@ export function Chart({ option, height, width }: { option: ChartOption; height: 
       instance.dispose();
       chart.current = null;
     };
-  }, []);
+  }, [visible]);
 
   useEffect(() => {
+    if (!visible) return;
     const inReport = !!ref.current?.closest('.page');
     const themed = {
       ...option,
@@ -40,7 +77,11 @@ export function Chart({ option, height, width }: { option: ChartOption; height: 
       },
     } as ChartOption;
     chart.current?.setOption(themed, true);
-  }, [option]);
+  }, [option, visible]);
 
-  return <div ref={ref} className="chart" style={{ height, ...(width ? { width } : {}) }} />;
+  return (
+    <div ref={ref} className={`chart${visible ? '' : ' chart-pending'}`} style={{ height, ...(width ? { width } : {}) }} aria-busy={!visible}>
+      {!visible && <span className="chart-wait" aria-hidden="true" />}
+    </div>
+  );
 }
