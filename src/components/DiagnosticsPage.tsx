@@ -142,7 +142,7 @@ export function DiagnosticsPage({ dataset, items, rows, diagnostics, corr, pro, 
             ↑ 回到顶部
           </button>
           {navItems.map((item) => (
-            <button key={item.id} type="button" className={activeSection === item.id ? 'active' : ''} onClick={() => goToSection(item.id)}>
+            <button key={item.id} type="button" className={activeSection === item.id ? 'active' : ''} aria-current={activeSection === item.id ? 'location' : undefined} onClick={() => goToSection(item.id)}>
               <span>{item.label}</span>
               {item.count > 0 && <b>{item.count}</b>}
             </button>
