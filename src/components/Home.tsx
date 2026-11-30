@@ -120,7 +120,7 @@ export function Home({ onLoad, onLoadMany, onDemo, resumeTitle, onResume, snapsh
         <p className="lede">
           上传问卷星、腾讯问卷导出的文件，自动识别题型、生成图表，用你自己的模型归纳开放题。
           <br />
-          全程在浏览器里完成，文件不上传，不需要登录。
+          文件与常规分析在浏览器里完成，不上传；只有你主动点击开放题「归纳主题」时，该题回答才会发送给你配置的模型服务商。
         </p>
 
         <FileDrop onLoad={onLoad} onLoadMany={onLoadMany} onError={setError} />

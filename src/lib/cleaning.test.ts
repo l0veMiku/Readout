@@ -28,6 +28,14 @@ const withRules = (rules: CleaningRule[], extra: Partial<Cleaning> = {}): Datase
   return { ...ds, cleaning: { rules, includeFlagged: true, overrides: {}, ...extra } };
 };
 const ids = (ds: Dataset, status: 'valid' | 'flagged' | 'excluded') => evaluateCleaning(ds).status.flatMap((s, i) => (s === status ? [i] : []));
+
+test('missing codes are scoped to the question that defines them', () => {
+  const ds = buildDataset([['Q1', '年龄'], ['0', '0'], ['1', '30']], 'x.csv', 'UTF-8');
+  const scoped = { ...ds, questions: ds.questions.map((q) => (q.id === 'Q1' ? { ...q, missingCodes: ['0'] } : q)) };
+  const rows = analysisRows(scoped);
+  assert.equal(rows[0].Q1, '');
+  assert.equal(rows[0]['年龄'], '0');
+});
 const group = (ds: Dataset) => ds.groups[0].id;
 const screening = (ds: Dataset, option: string) => rule('screening', { questionId: id(ds, '是否用过'), option });
 
@@ -216,21 +224,21 @@ test('questionnaires are named by the index column, or by row number when there 
 });
 
 
-test('missingCodes recodes every configured code and keeps every row', () => {
+test('question missing codes keep every row and clear only that question', () => {
   const ds = buildDataset(
     [
-      ['序号', 'Q'],
-      ['1', '0'],
-      ['2', '9'],
-      ['3', '99'],
-      ['4', '3'],
+      ['序号', 'Q', '年龄'],
+      ['1', '0', '0'],
+      ['2', '9', '30'],
+      ['3', '99', '40'],
+      ['4', '3', '50'],
     ],
     'zero.csv',
     'UTF-8',
   );
-  const cleaning: Cleaning = { rules: [], includeFlagged: true, overrides: {}, missingCodes: ['0', '9', '99'] };
-  assert.equal(hasCleaning(cleaning), true);
-  const rows = analysisRows({ ...ds, cleaning });
+  const scoped = { ...ds, questions: ds.questions.map((q) => (q.rawTitle === 'Q' ? { ...q, missingCodes: ['0', '9', '99'] } : q)) };
+  const rows = analysisRows(scoped);
   assert.equal(rows.length, 4);
   assert.deepEqual(rows.map((r) => r.Q), ['', '', '', '3']);
+  assert.equal(rows[0]['年龄'], '0');
 });

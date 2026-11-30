@@ -72,10 +72,24 @@ export function Workspace({ dataset, stats, findings, title, onTitle, onChangeTy
   useLayoutEffect(() => {
     const el = cardsRef.current;
     if (!el) return;
-    const measure = () => setScrollMargin(el.getBoundingClientRect().top + window.scrollY);
+    const measure = () => {
+      const next = el.getBoundingClientRect().top + window.scrollY;
+      setScrollMargin((prev) => (prev === next ? prev : next));
+    };
     measure();
     window.addEventListener('resize', measure);
-    return () => window.removeEventListener('resize', measure);
+    // 卡片上方的标题、关键发现和统计卡会因数据/题型变化而改变高度；
+    // 观察这些兄弟节点，避免虚拟列表继续使用过期的 scrollMargin。
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
+    let node = el.previousElementSibling;
+    while (node) {
+      observer?.observe(node);
+      node = node.previousElementSibling;
+    }
+    return () => {
+      window.removeEventListener('resize', measure);
+      observer?.disconnect();
+    };
   }, [items.length]);
 
   const virtualizer = useWindowVirtualizer({
@@ -285,7 +299,7 @@ export function Workspace({ dataset, stats, findings, title, onTitle, onChangeTy
         </section>
 
         <h2 className="section-label">逐题分析</h2>
-        <div className="cards virtual-cards" ref={cardsRef} style={{ height: virtualizer.getTotalSize() }}>
+        <div className="cards virtual-cards" ref={cardsRef} role="list" aria-label="逐题分析" style={{ height: virtualizer.getTotalSize() }}>
           {virtualizer.getVirtualItems().map((virtual) => {
             const item = items[virtual.index];
             if (!item) return null;
@@ -294,6 +308,9 @@ export function Workspace({ dataset, stats, findings, title, onTitle, onChangeTy
               <div
                 key={item.kind === 'group' ? item.group.id : item.question.id}
                 data-index={virtual.index}
+                role="listitem"
+                aria-setsize={items.length}
+                aria-posinset={i + 1}
                 ref={virtualizer.measureElement}
                 className={`virtual-card${flashIndex === i ? ' card-flash' : ''}`}
                 style={{ transform: `translateY(${virtual.start - scrollMargin}px)` }}

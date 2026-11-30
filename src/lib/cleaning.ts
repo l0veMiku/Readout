@@ -63,7 +63,7 @@ export function ruleReady(rule: CleaningRule): boolean {
 
 // 没有生效的规则、也没有单份例外时，清洗设置等于不存在。
 export function hasCleaning(cleaning: Cleaning | undefined): boolean {
-  return !!cleaning && (cleaning.rules.some(ruleReady) || (cleaning.missingCodes?.length ?? 0) > 0 || Object.keys(cleaning.overrides).length > 0);
+  return !!cleaning && (cleaning.rules.some(ruleReady) || Object.keys(cleaning.overrides).length > 0);
 }
 
 const DURATION_HEADER = /^(?:所用时间|答题时长|答卷时长|作答时长|填写时长|用时|耗时|duration(?:\s*\(s\))?)$/i;
@@ -267,17 +267,10 @@ export function analysisRows(dataset: Dataset): Record<string, string>[] {
     const finished = dataset.questions.find((q) => q.rawTitle.trim() === 'Finished');
     if (finished) indexed = indexed.filter(({ row }) => (row[finished.id] ?? '').trim() !== '0');
   }
-  const codes = new Set((cleaning?.missingCodes ?? []).map((c) => c.trim()).filter(Boolean));
-  if (codes.size === 0 && missingByQuestion.length === 0) return indexed.map(({ row }) => row);
+  if (missingByQuestion.length === 0) return indexed.map(({ row }) => row);
   return indexed.map(({ row }) => {
     let changed = false;
     const next = { ...row };
-    for (const key of Object.keys(next)) {
-      if (codes.has((next[key] ?? '').trim())) {
-        next[key] = '';
-        changed = true;
-      }
-    }
     for (const q of missingByQuestion) {
       const own = new Set((q.missingCodes ?? []).map((c) => c.trim()).filter(Boolean));
       if (own.has((next[q.id] ?? '').trim())) {

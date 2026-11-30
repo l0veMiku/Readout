@@ -196,16 +196,16 @@ export function DataPage({
       {notice && <p className="alert">{notice}</p>}
 
       <div className="data-tabs" role="tablist" aria-label="数据视图">
-        <button type="button" role="tab" aria-selected={tab === 'columns'} className={tab === 'columns' ? 'active' : ''} onClick={() => setTab('columns')}>
+        <button type="button" role="tab" id="data-tab-columns" aria-selected={tab === 'columns'} aria-controls="data-panel-columns" className={tab === 'columns' ? 'active' : ''} onClick={() => setTab('columns')}>
           列 · {dataset.questions.length}
         </button>
-        <button type="button" role="tab" aria-selected={tab === 'groups'} className={tab === 'groups' ? 'active' : ''} onClick={() => setTab('groups')}>
+        <button type="button" role="tab" id="data-tab-groups" aria-selected={tab === 'groups'} aria-controls="data-panel-groups" className={tab === 'groups' ? 'active' : ''} onClick={() => setTab('groups')}>
           题组 · {dataset.groups.length}
         </button>
       </div>
 
       {tab === 'columns' && (
-        <>
+        <div role="tabpanel" id="data-panel-columns" aria-labelledby="data-tab-columns">
           {(dataset.missingCandidates ?? []).length > 0 && (
             <section className="data-missing-notice">
               <h2>疑似未答码</h2>
@@ -424,11 +424,11 @@ export function DataPage({
               </button>
             </div>
           </details>
-        </>
+        </div>
       )}
 
       {tab === 'groups' && (
-        <section className="data-groups">
+        <section className="data-groups" role="tabpanel" id="data-panel-groups" aria-labelledby="data-tab-groups">
           <div className="data-groups-head">
             <div>
               <h2>题组</h2>

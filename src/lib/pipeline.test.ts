@@ -364,6 +364,40 @@ test('low-rate 0/-1 inside a contiguous numeric battery is treated as missing', 
   assert.deepEqual(detectBatteryMissing(['A', 'B', 'C'], frequentZero), []);
 });
 
+test('confirming missing codes preserves user-defined semantics and groups', () => {
+  const headers = ['Q1', 'Q2', 'Q3', 'Q4', 'age'];
+  const rows = Array.from({ length: 60 }, (_, i) => ({
+    Q1: i === 0 ? '-1' : String((i % 5) + 1),
+    Q2: i === 1 ? '0' : String(((i + 1) % 5) + 1),
+    Q3: String(((i + 2) % 5) + 1),
+    Q4: i === 2 ? '0' : String(((i + 3) % 5) + 1),
+    age: String(18 + (i % 10)),
+  }));
+  const ds = buildDataset([headers, ...rows.map((r) => headers.map((h) => r[h as keyof typeof r]))], 'battery.csv', 'UTF-8');
+  const edited = {
+    ...ds,
+    questions: ds.questions.map((q) =>
+      q.id === 'Q1'
+        ? { ...q, type: 'open' as const, included: false, valueLabels: [{ value: '1', label: '低' }], reversed: true, schema: { source: 'user' as const, confidence: 'high' as const, evidence: ['用户手动修改'], confirmed: true } }
+        : q.id === 'Q2' || q.id === 'Q3'
+          ? { ...q, groupId: 'g:manual' }
+          : q,
+    ),
+    groups: [{ id: 'g:manual', title: '自定义题组', questionIds: ['Q2', 'Q3'] }],
+    scores: { 'g:manual': 'complete' as const },
+  };
+  const applied = applyMissingCandidates(edited, ds.missingCandidates ?? []);
+  const q1 = applied.questions.find((q) => q.id === 'Q1')!;
+  assert.equal(q1.type, 'open');
+  assert.equal(q1.included, false);
+  assert.deepEqual(q1.valueLabels, [{ value: '1', label: '低' }]);
+  assert.equal(q1.reversed, true);
+  assert.equal(q1.missingCodes?.includes('0'), true);
+  assert.deepEqual(applied.groups, edited.groups);
+  assert.equal(applied.questions.find((q) => q.id === 'Q2')?.groupId, 'g:manual');
+  assert.equal(applied.scores?.['g:manual'], 'complete');
+});
+
 test('1-5 batteries only promote contiguous columns', () => {
   const rows = Array.from({ length: 12 }, (_, i) => ({
     Q1: String((i % 4) + 1),

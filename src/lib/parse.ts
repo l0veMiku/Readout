@@ -1,5 +1,5 @@
 import Papa from 'papaparse';
-import type { Dataset } from '../types.ts';
+import type { Dataset, MissingCandidate } from '../types.ts';
 import { detectBatteryMissing, inferQuestions, splitStem } from './infer.ts';
 import { detectProfile, formatOf, normalizeMissing } from './exportProfiles.ts';
 import { annotateSchema, normalizeStructure } from './schemaInference.ts';
@@ -279,8 +279,9 @@ function mergeOptionColumns(headers: string[], rows: Record<string, string>[]) {
   return { headers: headers.filter((h) => !removed.has(h)).map((h) => replaced.get(h) ?? h), rows: outRows };
 }
 
-// 用户确认疑似未答码后，只清空当前分析行里的这些码；原始上传文件本身不变。
-export function applyMissingCandidates(dataset: Dataset, candidates: import('../types.ts').MissingCandidate[]): Dataset {
+// 用户确认疑似未答码后，只给对应题目追加 missingCodes；题型、纳入状态、值标签、
+// 反向标记、题组和得分状态都保留。dataset.rows 仍是原始值，analysisRows 负责投影。
+export function applyMissingCandidates(dataset: Dataset, candidates: MissingCandidate[]): Dataset {
   const codesByQuestion = new Map<string, Set<string>>();
   for (const q of dataset.questions) if (q.missingCodes?.length) codesByQuestion.set(q.id, new Set(q.missingCodes));
   for (const candidate of candidates) {
@@ -290,7 +291,7 @@ export function applyMissingCandidates(dataset: Dataset, candidates: import('../
       codesByQuestion.set(id, set);
     }
   }
-  // 只在推断时使用投影行；dataset.rows 保留原值，analysisRows 再按 missingCodes 投影。
+  const candidateIds = new Set(candidates.flatMap((c) => c.questionIds));
   const projected = dataset.rows.map((row) => {
     let changed = false;
     const next = { ...row };
@@ -302,8 +303,7 @@ export function applyMissingCandidates(dataset: Dataset, candidates: import('../
     }
     return changed ? next : row;
   });
-  const inferred = inferQuestions(dataset.headers, projected);
-  const profile = detectProfile(dataset.headers);
+  const inferred = new Map(inferQuestions(dataset.headers, projected).questions.map((q) => [q.id, q]));
   const columns = new Set(
     candidates.flatMap((c) => c.questionIds.filter((id) => dataset.rows.some((row) => c.codes.includes((row[id] ?? '').trim())))),
   );
@@ -311,13 +311,17 @@ export function applyMissingCandidates(dataset: Dataset, candidates: import('../
   return {
     ...dataset,
     rawRows: dataset.rawRows ?? dataset.rows,
-    // rows 保持原始值；题型/题组按投影推断，统计读取 analysisRows。
-    questions: annotateSchema(inferred.questions, projected, profile).map((q) => {
+    questions: dataset.questions.map((q) => {
       const codes = codesByQuestion.get(q.id);
-      return codes ? { ...q, missingCodes: [...codes] } : q;
+      const fresh = candidateIds.has(q.id) && q.schema?.source !== 'user' ? inferred.get(q.id) : null;
+      return {
+        ...q,
+        // 只刷新未由用户确认的题型；值标签、反向、纳入状态和题组都原样保留。
+        ...(fresh ? { type: fresh.type, inferredType: fresh.type } : {}),
+        ...(codes ? { missingCodes: [...codes] } : {}),
+      };
     }),
-    groups: inferred.groups,
-    format: dataset.format ? { ...dataset.format, notes } : formatOf(profile, notes),
+    format: dataset.format ? { ...dataset.format, notes } : formatOf(detectProfile(dataset.headers), notes),
     missingCandidates: undefined,
   };
 }

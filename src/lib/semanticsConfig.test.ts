@@ -41,6 +41,27 @@ test('semantic config round-trips labels, missing codes, types and groups by raw
   assert.equal(applied.dataset.questions.find((q) => q.id === 'Q2')!.included, false);
 });
 
+test('applying missing codes removes the matching pending candidate', () => {
+  const headers = ['Q1', 'Q2', 'Q3', 'Q4'];
+  const rows = Array.from({ length: 60 }, (_, i) => [
+    i === 0 ? '-1' : String((i % 5) + 1),
+    i === 1 ? '0' : String(((i + 1) % 5) + 1),
+    String(((i + 2) % 5) + 1),
+    i === 2 ? '0' : String(((i + 3) % 5) + 1),
+  ]);
+  const ds = buildDataset([headers, ...rows], 'battery.csv', 'UTF-8');
+  assert.equal(ds.missingCandidates?.length, 1);
+  const config = parseSemanticConfig(
+    JSON.stringify({
+      version: 1,
+      columns: Object.fromEntries(headers.map((h) => [h, { missingCodes: ['-1', '0'] }])),
+      groups: [],
+    }),
+  );
+  const result = applySemanticConfig(ds, config);
+  assert.equal(result.dataset.missingCandidates, undefined);
+});
+
 test('unmatched semantic columns are reported instead of silently dropped', () => {
   const config = parseSemanticConfig(JSON.stringify({ version: 1, columns: { NOPE: { type: 'scale' } }, groups: [] }));
   const result = applySemanticConfig(make(), config);

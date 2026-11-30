@@ -475,14 +475,17 @@ export default function App() {
     );
 
   const changeMissing = (id: string, codes: string[]) =>
-    setDataset((d) =>
-      d
-        ? {
-            ...d,
-            questions: d.questions.map((q) => (q.id === id ? { ...q, ...(codes.length > 0 ? { missingCodes: codes } : { missingCodes: undefined }) } : q)),
-          }
-        : d,
-    );
+    setDataset((d) => {
+      if (!d) return d;
+      const missingCandidates = (d.missingCandidates ?? [])
+        .map((c) => ({ ...c, questionIds: c.questionIds.filter((qid) => qid !== id) }))
+        .filter((c) => c.questionIds.length > 0);
+      return {
+        ...d,
+        questions: d.questions.map((q) => (q.id === id ? { ...q, ...(codes.length > 0 ? { missingCodes: codes } : { missingCodes: undefined }) } : q)),
+        ...(d.missingCandidates ? { missingCandidates: missingCandidates.length > 0 ? missingCandidates : undefined } : {}),
+      };
+    });
 
   const changeType = (id: string, type: QuestionType) =>
     setDataset((d) =>

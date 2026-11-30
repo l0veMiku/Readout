@@ -11,7 +11,7 @@ interface CleaningPanelProps {
   onApply: (cleaning: Cleaning | undefined) => void;
 }
 
-const EMPTY: Cleaning = { rules: [], includeFlagged: true, overrides: {}, missingCodes: [] };
+const EMPTY: Cleaning = { rules: [], includeFlagged: true, overrides: {} };
 
 export function CleaningPanel({ dataset, onClose, onApply }: CleaningPanelProps) {
   const [draft, setDraft] = useState<Cleaning>(() => dataset.cleaning ?? EMPTY);
@@ -182,14 +182,6 @@ export function CleaningPanel({ dataset, onClose, onApply }: CleaningPanelProps)
 
   return (
     <div className="ai-form clean-form">
-      <label className="field">
-        <span>把哪些取值当作缺失（逗号分隔，留空不处理）</span>
-        <input
-          value={(draft.missingCodes ?? []).join(', ')}
-          placeholder="0, 9, 99"
-          onChange={(e) => patch({ missingCodes: e.target.value.split(/[,，\s]+/).filter(Boolean) })}
-        />
-      </label>
       {duration && (
         <p className="hint">
           时长列「{duration.title}」按秒处理
@@ -279,7 +271,7 @@ export function CleaningPanel({ dataset, onClose, onApply }: CleaningPanelProps)
           className="btn primary"
           onClick={() => {
             const rules = draft.rules.filter(ruleReady);
-            const cleaning: Cleaning = { ...draft, rules };
+            const cleaning: Cleaning = { rules, includeFlagged: draft.includeFlagged, overrides: draft.overrides };
             onApply(hasCleaning(cleaning) ? cleaning : undefined);
             onClose();
           }}

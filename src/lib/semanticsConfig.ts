@@ -150,5 +150,13 @@ export function applySemanticConfig(dataset: Dataset, config: SemanticConfig): A
       if (ids.length >= 2) next = mergeQuestions(next, ids, group.title);
     }
   }
+  // 已经由配置写入 missingCodes 的列不再保留旧候选，避免界面继续提示“待确认”并在之后重复应用。
+  if (next.missingCandidates) {
+    const handled = new Set(next.questions.filter((q) => q.missingCodes?.length).map((q) => q.id));
+    const remaining = next.missingCandidates
+      .map((c) => ({ ...c, questionIds: c.questionIds.filter((id) => !handled.has(id)) }))
+      .filter((c) => c.questionIds.length > 0);
+    next = { ...next, missingCandidates: remaining.length > 0 ? remaining : undefined };
+  }
   return { dataset: next, applied, skipped };
 }
