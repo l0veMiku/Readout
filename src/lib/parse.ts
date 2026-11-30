@@ -3,13 +3,9 @@ import type { Dataset, MissingCandidate } from '../types.ts';
 import { detectBatteryMissing, inferQuestions, splitStem } from './infer.ts';
 import { detectProfile, formatOf, normalizeMissing } from './exportProfiles.ts';
 import { annotateSchema, normalizeStructure } from './schemaInference.ts';
+import { MAX_CELLS, MAX_CSV_RECORDS, MAX_ROWS, MAX_SHEET_ROWS } from './limits.ts';
 
 export class ParseError extends Error {}
-
-const MAX_ROWS = 20000;
-// 允许表头上方最多 5 行标题/说明；再多就应该先清理文件。
-const MAX_CSV_RECORDS = MAX_ROWS + 6;
-const MAX_SHEET_ROWS = MAX_ROWS + 7;
 
 export const SUPPORTED_EXTENSIONS = ['csv', 'xlsx', 'xls'];
 
@@ -172,8 +168,13 @@ export async function parseWorkbook(buf: ArrayBuffer): Promise<{ grid: string[][
     const ref = workbook.Sheets[name]?.['!ref'];
     if (!ref) continue;
     const range = XLSX.utils.decode_range(ref);
-    if (range.e.r - range.s.r + 1 >= MAX_SHEET_ROWS) {
+    const rows = range.e.r - range.s.r + 1;
+    const cols = range.e.c - range.s.c + 1;
+    if (rows >= MAX_SHEET_ROWS) {
       throw new ParseError(`工作表「${name}」超过 ${MAX_ROWS} 行数据上限。请拆分文件后再试。`);
+    }
+    if (rows * cols > MAX_CELLS) {
+      throw new ParseError(`工作表「${name}」约有 ${rows * cols} 个单元格，超过 ${MAX_CELLS} 个上限。请减少行数或题目列数。`);
     }
   }
   let best = { grid: [] as string[][], sheet: '', cells: 0 };
@@ -235,6 +236,10 @@ export function buildDataset(grid: string[][], fileName: string, encoding: strin
     .map((_, i) => i)
     .filter((i) => rawHeaders[i] !== '' || dataRows.some((r) => r[i] !== ''));
   if (keep.length === 0) throw new ParseError('文件里没有读到任何数据。');
+  const cells = dataRows.length * keep.length;
+  if (cells > MAX_CELLS) {
+    throw new ParseError(`文件约有 ${cells} 个数据单元格，超过 ${MAX_CELLS} 个上限。请减少行数或题目列数。`);
+  }
 
   const seen = new Map<string, number>();
   const headers = keep.map((i) => {

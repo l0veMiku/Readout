@@ -35,6 +35,7 @@ import { formatDateTime } from './lib/text.ts';
 import { buildReportHtml } from './lib/exportHtml.ts';
 import { downloadText, reportFileName } from './lib/reportFile.ts';
 import { exportReportPdf } from './lib/exportPdf.ts';
+import { MAX_PDF_CHARTS } from './lib/limits.ts';
 import type { AIResult, Cleaning, Dataset, MissingCandidate, Question, QuestionType, ScoreMissing } from './types.ts';
 import { PRO_MODE_OFF } from './types.ts';
 import type { ProModeOptions, ScoreForm } from './types.ts';
@@ -88,6 +89,7 @@ export default function App() {
   const [exportState, setExportState] = useState<{ done: number; total: number } | null>(null);
   const [printOpen, setPrintOpen] = useState(false);
   const cancelExport = useRef(false);
+  const pdfBlockedRef = useRef(false);
 
   const latest = useRef(dataset);
   latest.current = dataset;
@@ -266,7 +268,7 @@ export default function App() {
   };
   const exportPdf = async () => {
     const el = reportElement();
-    if (!el || exportState) return;
+    if (!el || exportState || pdfBlockedRef.current) return;
     cancelExport.current = false;
     setExportState({ done: 0, total: 0 });
     try {
@@ -436,6 +438,13 @@ export default function App() {
     const settled = medianCis?.for === baseComparison ? medianCis.done.filter((ci) => ci !== undefined).length : 0;
     return questions + groups - settled;
   }, [stats, baseComparison, medianCis]);
+  // 图片版 PDF 的成本主要来自报告图表数，而不是行数；超限时保留 HTML/打印路径。
+  const pdfChartCount = useMemo(
+    () => (analysis ? analysis.questions.filter((q) => q.included && stats[q.id] && stats[q.id].kind !== 'open').length : 0),
+    [analysis, stats],
+  );
+  const pdfBlocked = pdfChartCount > MAX_PDF_CHARTS;
+  pdfBlockedRef.current = pdfBlocked;
   const findings = useMemo(() => (analysis ? buildFindings(baseRows, analysis.questions, stats) : []), [analysis, baseRows, stats]);
   // 题组的信度：有两道以上量表子题时才有结果。反向标记一变，题目对象换新，这里跟着重算。
   const reliabilities = useMemo(() => {
@@ -754,13 +763,23 @@ export default function App() {
                     <button className="btn ghost" onClick={exportHtml} disabled={pendingIntervals > 0} title="自包含 HTML：内联样式与图表，断网可看">
                       导出 HTML
                     </button>
-                    <button className="btn ghost" onClick={exportPdf} disabled={pendingIntervals > 0} title="图片版 PDF，文字不可选中；需要可选中文字请用打印">
+                    <button
+                      className="btn ghost"
+                      onClick={exportPdf}
+                      disabled={pendingIntervals > 0 || pdfBlocked}
+                      title={pdfBlocked ? `当前有 ${pdfChartCount} 个图表，图片版 PDF 上限为 ${MAX_PDF_CHARTS} 个；请用打印或导出 HTML` : '图片版 PDF，文字不可选中；需要可选中文字请用打印'}
+                    >
                       下载 PDF
                     </button>
                   </>
                 )}
               </div>
             </div>
+            {pdfBlocked && (
+              <p className="alert report-pending">
+                当前报告有 {pdfChartCount} 个图表，超过图片版 PDF 上限 {MAX_PDF_CHARTS} 个；请使用「打印 / 另存为 PDF」或导出 HTML。
+              </p>
+            )}
             {pendingIntervals > 0 && <p className="alert report-pending">还有 {pendingIntervals} 处 95% 区间在后台计算，算完后才能打印或导出。</p>}
             <Report dataset={analysis} stats={stats} findings={findings} title={title} aiResults={aiResults} comparison={comparison} correlation={corr} reliabilities={reliabilities} rows={baseRows} cleaning={cleaning} pro={pro} extras={extras} diagnostics={diagnostics} />
           </div>

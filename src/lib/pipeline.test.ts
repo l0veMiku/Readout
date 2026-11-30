@@ -273,18 +273,25 @@ test('a stray bad byte does not drag a UTF-8 file into GBK', () => {
 
 test('oversized CSV is rejected before building the full grid', async () => {
   const lines = ['Q1'];
-  for (let i = 0; i < 21000; i++) lines.push(String(i));
+  for (let i = 0; i < 100010; i++) lines.push(String(i));
   const file = new File([lines.join('\n')], 'big.csv', { type: 'text/csv' });
-  await assert.rejects(() => parseFile(file), /文件超过 20000 行数据上限/);
+  await assert.rejects(() => parseFile(file), /文件超过 100000 行数据上限/);
 });
 
 test('oversized Excel sheets are capped before materialization', async () => {
   const XLSX = await import('@e965/xlsx');
-  const rows = [['Q1'], ...Array.from({ length: 20010 }, (_, i) => [String(i)])];
+  const rows = [['Q1'], ...Array.from({ length: 100010 }, (_, i) => [String(i)])];
   const book = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet(rows), '数据');
   const buf = XLSX.write(book, { type: 'array', bookType: 'xlsx' });
-  await assert.rejects(() => parseWorkbook(buf), /超过 20000 行数据上限/);
+  await assert.rejects(() => parseWorkbook(buf), /超过 100000 行数据上限/);
+});
+
+test('cell budget rejects wide files before inference', () => {
+  const cols = 151;
+  const header = Array.from({ length: cols }, (_, i) => `Q${i}`);
+  const rows = Array.from({ length: 20000 }, (_, r) => header.map((_, c) => String((r + c) % 5)));
+  assert.throws(() => buildDataset([header, ...rows], 'wide.csv', 'UTF-8'), /数据单元格/);
 });
 
 test('xlsx workbooks read the data sheet, not a leading instructions sheet', async () => {

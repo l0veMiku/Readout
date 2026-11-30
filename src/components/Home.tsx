@@ -82,7 +82,7 @@ export function FileDrop({ onLoad, onLoadMany, onError, compact }: FileDropProps
         disabled={busy}
       />
       <span className={compact ? 'btn' : 'btn primary'}>{busy ? '正在读取…' : compact ? '换一份文件' : '选择问卷文件'}</span>
-      {!compact && <span className="drop-hint">支持 .xlsx / .xls / .csv，最多 2 万行 · 可拖入或一次选择多个文件（Qualtrics 数据 + *_questions.csv）</span>}
+      {!compact && <span className="drop-hint">支持 .xlsx / .xls / .csv，最多 10 万行且不超过 300 万个数据单元格 · 可拖入或一次选择多个文件（Qualtrics 数据 + *_questions.csv）</span>}
     </label>
   );
 }
