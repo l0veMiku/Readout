@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import type { Question, QuestionType } from '../types.ts';
-import { inferQuestions, inferType, likertRanks, splitMultiDetailed } from './infer.ts';
+import { inferQuestions, inferType, likertRanks, splitMultiDetailed, stripBatteryMissing } from './infer.ts';
 import { buildDataset, decodeText, parseGrid, parseWorkbook } from './parse.ts';
 import { buildFindings, computeStat, numericSamples, sampleNote, withBootstrap } from './stats.ts';
 import { bootstrapIntervals } from './intervals.ts';
@@ -280,6 +280,36 @@ test('numeric 1-5 batteries become a scale, lone coded columns stay single', () 
   const skewed = Array.from({ length: 12 }, (_, i) => ({ A: String((i % 4) + 1), B: String((i % 4) + 2), C: String((i % 5) + 1), D: String((i % 3) + 2) }));
   const family = inferQuestions(['A', 'B', 'C', 'D'], skewed).questions;
   assert.deepEqual(family.map((q) => q.type), ['scale', 'scale', 'scale', 'scale']);
+});
+
+test('low-rate 0/-1 inside a contiguous numeric battery is treated as missing', () => {
+  const headers = ['Q1', 'Q2', 'Q3', 'Q4', 'age'];
+  const rows = Array.from({ length: 60 }, (_, i) => ({
+    Q1: i === 0 ? '-1' : String((i % 5) + 1),
+    Q2: i === 1 ? '0' : String(((i + 1) % 5) + 1),
+    Q3: String(((i + 2) % 5) + 1),
+    Q4: i === 2 ? '0' : String(((i + 3) % 5) + 1),
+    age: String(18 + (i % 10)),
+  }));
+  const stripped = stripBatteryMissing(headers, rows);
+  assert.deepEqual([...stripped.columns].sort(), ['Q1', 'Q2', 'Q4']);
+  assert.equal(stripped.rows[0].Q1, '');
+  assert.equal(stripped.rows[1].Q2, '');
+  assert.equal(stripped.rows[2].Q4, '');
+  assert.equal(stripped.rows[3].Q1, '4');
+
+  const grid = [headers, ...rows.map((r) => headers.map((h) => r[h as keyof typeof r]))];
+  const ds = buildDataset(grid, 'battery.csv', 'UTF-8');
+  assert.deepEqual(ds.questions.slice(0, 4).map((q) => q.type), ['scale', 'scale', 'scale', 'scale']);
+  assert.ok(ds.format?.notes.some((n) => n.includes('3 列把 0/-1 按未答码处理')));
+
+  // 0 是常见有效档位（不是偶尔出现的缺失码）时不能清空。
+  const frequentZero = Array.from({ length: 30 }, (_, i) => ({
+    A: String(i % 6),
+    B: String((i + 1) % 6),
+    C: String((i + 2) % 6),
+  }));
+  assert.deepEqual(stripBatteryMissing(['A', 'B', 'C'], frequentZero).columns, []);
 });
 
 test('1-5 batteries only promote contiguous columns', () => {

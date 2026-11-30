@@ -1,6 +1,6 @@
 import Papa from 'papaparse';
 import type { Dataset } from '../types.ts';
-import { inferQuestions, splitStem } from './infer.ts';
+import { inferQuestions, splitStem, stripBatteryMissing } from './infer.ts';
 import { detectProfile, formatOf, normalizeMissing } from './exportProfiles.ts';
 import { annotateSchema, normalizeStructure } from './schemaInference.ts';
 
@@ -210,7 +210,9 @@ export function buildDataset(grid: string[][], fileName: string, encoding: strin
       ? structure.rows.map((r) => Object.fromEntries(Object.entries(r).filter(([k]) => !emptyDuplicates.has(k))))
       : structure.rows;
   const merged = mergeOptionColumns(cleanedHeaders, cleanedRows);
-  const inferred = inferQuestions(merged.headers, merged.rows);
+  // 公开数据常把未答写成 0/-1；只在连续量表块里、低比例时按缺失处理。
+  const battery = stripBatteryMissing(merged.headers, merged.rows);
+  const inferred = inferQuestions(merged.headers, battery.rows);
   // 平台系统列即使不在通用 META 列表里，也按元数据忽略。
   if (profile.systemColumns.length > 0) {
     for (const q of inferred.questions) {
@@ -222,6 +224,7 @@ export function buildDataset(grid: string[][], fileName: string, encoding: strin
   }
   const formatNotes = [...structure.notes];
   if (missing.touched > 0) formatNotes.push(`${profile.label} 缺失码按缺失处理（${missing.touched} 行）`);
+  if (battery.columns.length > 0) formatNotes.push(`${battery.columns.length} 列把 0/-1 按未答码处理`);
   if (profile.id === 'qualtrics') {
     const finished = rawRows.filter((r) => (r['Finished'] ?? '').trim() === '0').length;
     if (finished > 0) formatNotes.push(`含 ${finished} 份 Finished=0（未完成）的答卷`);
@@ -235,8 +238,8 @@ export function buildDataset(grid: string[][], fileName: string, encoding: strin
     ...(sheet ? { sheet } : {}),
     skippedRows: headerIdx,
     headers: merged.headers,
-    rows: merged.rows,
-    questions: annotateSchema(inferred.questions, merged.rows, profile),
+    rows: battery.rows,
+    questions: annotateSchema(inferred.questions, battery.rows, profile),
     groups: inferred.groups,
     format: formatOf(profile, formatNotes),
   };

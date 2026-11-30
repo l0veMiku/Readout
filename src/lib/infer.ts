@@ -237,6 +237,71 @@ export function inferQuestions(headers: string[], rows: Record<string, string>[]
   return { questions, groups };
 }
 
+// 公开问卷导出常把未作答写成 0 或 -1。单列 1–5 的「0/1/2/3/4/5」无法区分
+// 「0 是有效档位」和「0 是缺失码」，所以只在连续 3 列以上、同一分值范围、
+// 且 0/-1 很少出现时，才把 0/-1 当缺失。这样 OpenPsych 的 Q1–Q32 能恢复成量表，
+// 又不会把常见的 0–5 量表整列清空。
+export interface BatteryMissingResult {
+  rows: Record<string, string>[];
+  columns: string[];
+}
+
+function batteryColumn(values: string[]): { max: number; outliers: number } | null {
+  if (values.length === 0) return null;
+  const nums: number[] = [];
+  for (const raw of values) {
+    const s = raw.trim();
+    if (!/^[+-]?\d+$/.test(s)) return null;
+    nums.push(Number(s));
+  }
+  const max = Math.max(...nums);
+  if (![4, 5, 7].includes(max)) return null;
+  if (nums.some((n) => n < -1 || n > max)) return null;
+  for (let n = 1; n <= max; n++) if (!nums.includes(n)) return null;
+  const outliers = nums.filter((n) => n === 0 || n === -1).length;
+  if (outliers / nums.length > 0.02) return null;
+  return { max, outliers };
+}
+
+export function stripBatteryMissing(headers: string[], rows: Record<string, string>[]): BatteryMissingResult {
+  const candidates = headers.map((header) => {
+    const info = batteryColumn(rows.map((r) => r[header] ?? '').filter(isAnswer));
+    return info ? { header, ...info } : null;
+  });
+  const stripped = new Set<string>();
+  let run: { header: string; max: number; outliers: number }[] = [];
+  const flush = () => {
+    if (run.length >= 3) for (const item of run) if (item.outliers > 0) stripped.add(item.header);
+    run = [];
+  };
+  for (let i = 0; i < headers.length; i++) {
+    const c = candidates[i];
+    if (!c) {
+      flush();
+      continue;
+    }
+    if (run.length > 0 && run[0].max !== c.max) flush();
+    run.push(c);
+  }
+  flush();
+  if (stripped.size === 0) return { rows, columns: [] };
+  return {
+    rows: rows.map((row) => {
+      let changed = false;
+      const next = { ...row };
+      for (const header of stripped) {
+        const value = (next[header] ?? '').trim();
+        if (value === '0' || value === '-1') {
+          next[header] = '';
+          changed = true;
+        }
+      }
+      return changed ? next : row;
+    }),
+    columns: [...stripped],
+  };
+}
+
 // 数字编码的 1–5 量表：单独一列时与「按选项序号导出」的选择题无法区分，
 // 只有同一段连续列里出现三列以上、取值范围相同的整数题，才像一套量表；
 // 中间被名义题、文本题或显式单选隔开的列不合并，避免跨章节误提升。
