@@ -131,6 +131,13 @@ test('value labels change display names and scale order without changing raw cou
   const scale = computeStat(scaleQ, [{ q: '1' }, { q: '5' }]);
   assert.equal(scale.kind, 'scale');
   if (scale.kind === 'scale') assert.deepEqual(scale.levels.map((o) => o.name), ['很高', '很低']);
+
+  const textQ: Question = { id: 'q', title: '同意度', rawTitle: 'q', type: 'scale', included: true, valueLabels: [
+    { value: '同意', label: 'Agree' },
+    { value: '不同意', label: 'Disagree' },
+  ] };
+  const text = computeStat(textQ, [{ q: '不同意' }, { q: '同意' }]);
+  if (text.kind === 'scale') assert.deepEqual(text.levels.map((o) => o.name), ['Agree', 'Disagree']);
 });
 
 test('findings name the option with the most answers and mix question kinds', () => {

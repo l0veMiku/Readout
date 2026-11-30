@@ -222,7 +222,12 @@ export function computeStat(q: Question, rows: Record<string, string>[], opts: {
       const scores = valid.map((v) => ranks?.get(v.trim()) ?? likertScore(v));
       if (scores.every((s): s is number => s !== null)) {
         const xs = scores as number[];
-        const labels = [...new Set(valid)].sort((a, b) => (likertOrder(a) ?? 0) - (likertOrder(b) ?? 0));
+        const labelRank = q.valueLabels?.length ? new Map(q.valueLabels.map((x, i) => [x.value, i])) : null;
+        const labels = [...new Set(valid)].sort((a, b) =>
+          labelRank
+            ? (labelRank.get(a) ?? Number.MAX_SAFE_INTEGER) - (labelRank.get(b) ?? Number.MAX_SAFE_INTEGER)
+            : (likertOrder(a) ?? 0) - (likertOrder(b) ?? 0),
+        );
         const levels = labels.map((label) => {
           const count = valid.filter((v) => v === label).length;
           return { name: valueLabel(q, label), count, pct: count / valid.length, ci: wilsonInterval(count, valid.length) };

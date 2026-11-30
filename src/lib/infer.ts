@@ -240,6 +240,13 @@ export function inferQuestions(headers: string[], rows: Record<string, string>[]
 // 公开问卷导出常把未作答写成 0 或 -1。这里只检测候选，不直接改 rows：
 // 同一个连续题块里 1..K 完整、0/-1 很少出现时，提示用户确认。
 // 是否真的是未答码必须由用户决定，因为 0 也可能是有意义的量表端点。
+// 只用于生成“候选”，不是自动清洗规则；最终由用户在数据页确认。
+export const MISSING_CANDIDATE_POLICY = {
+  minColumns: 3,
+  maxOutlierShare: 0.02,
+  supportedMaxima: [4, 5, 7],
+} as const;
+
 function batteryColumn(values: string[]): { max: number; outliers: number; codes: string[] } | null {
   if (values.length === 0) return null;
   const nums: number[] = [];
@@ -249,12 +256,12 @@ function batteryColumn(values: string[]): { max: number; outliers: number; codes
     nums.push(Number(s));
   }
   const max = Math.max(...nums);
-  if (![4, 5, 7].includes(max)) return null;
+  if (!MISSING_CANDIDATE_POLICY.supportedMaxima.includes(max as 4 | 5 | 7)) return null;
   if (nums.some((n) => n < -1 || n > max)) return null;
   for (let n = 1; n <= max; n++) if (!nums.includes(n)) return null;
   const codes = ['-1', '0'].filter((code) => nums.includes(Number(code)));
   const outliers = nums.filter((n) => n === 0 || n === -1).length;
-  if (outliers / nums.length > 0.02) return null;
+  if (outliers / nums.length > MISSING_CANDIDATE_POLICY.maxOutlierShare) return null;
   return { max, outliers, codes };
 }
 
@@ -266,7 +273,7 @@ export function detectBatteryMissing(headers: string[], rows: Record<string, str
   const out: MissingCandidate[] = [];
   let run: { header: string; max: number; outliers: number; codes: string[] }[] = [];
   const flush = () => {
-    if (run.length >= 3) {
+    if (run.length >= MISSING_CANDIDATE_POLICY.minColumns) {
       const codes = [...new Set(run.flatMap((x) => x.codes))].sort();
       if (codes.length > 0) {
         const ids = run.map((x) => x.header);

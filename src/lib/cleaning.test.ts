@@ -105,6 +105,20 @@ test('a screening rule hits a chosen option, in single- and multi-select questio
   assert.deepEqual(ids(hit, 'excluded'), [0, 2]);
 });
 
+test('screening rules resolve user value labels back to raw values', () => {
+  const ds = make();
+  const question = ds.questions.find((q) => q.rawTitle === '是否用过')!;
+  const labeled = {
+    ...ds,
+    questions: ds.questions.map((q) => (q.id === question.id ? { ...q, valueLabels: [
+      { value: '是', label: 'Yes' },
+      { value: '否', label: 'No' },
+    ] } : q)),
+  };
+  const withRule = { ...labeled, cleaning: { rules: [rule('screening', { questionId: question.id, option: 'No' })], includeFlagged: true, overrides: {} } };
+  assert.deepEqual(ids(withRule, 'excluded'), [1]);
+});
+
 test('completion is measured against the analysed questions only', () => {
   const ds = withRules([rule('completion', { minPercent: 50 })]);
   // 每份都答了全部 4 道纳入的题；序号和时长是系统列，不算进分母。
