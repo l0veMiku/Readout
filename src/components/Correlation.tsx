@@ -1,6 +1,5 @@
 import { startTransition, useMemo, useState } from 'react';
 import type { Dataset, ProModeOptions, Question } from '../types.ts';
-import { TYPE_LABELS } from '../types.ts';
 import { isCorrQuestion } from '../lib/correlation.ts';
 import type { Correlation, CorrPair } from '../lib/correlation.ts';
 import { formatCI, formatNumber, formatP } from '../lib/text.ts';
@@ -9,8 +8,6 @@ import { formatCI, formatNumber, formatP } from '../lib/text.ts';
 const isClear = (p: CorrPair) => p.clear ?? (!!p.ci && (p.ci.lower > 0 || p.ci.upper < 0));
 
 export const varLabel = (q: Question) => q.subTitle ?? q.title;
-
-export const varTag = (q: Question) => (q.derived ? '维度得分' : TYPE_LABELS[q.type]);
 
 export const selectedVars = (dataset: Dataset, ids: string[]) =>
   ids.flatMap((id) => {
@@ -204,7 +201,7 @@ export function CorrelationPage({
   return (
     <div className="workspace">
       <aside className={`sidebar${navOpen ? ' open' : ''}`}>
-        <p className="side-label">题目目录</p>
+        <p className="side-label">题目目录<span className="side-count">{options.length}</span></p>
         <ol className="side-list corr-list">
           {groups.map((group) => (
             <li key={group.key} className="corr-group">
@@ -220,10 +217,7 @@ export function CorrelationPage({
                       <button type="button" className={at >= 0 ? 'on' : ''} aria-pressed={at >= 0} onClick={() => onToggle(q.id)}>
                         <span className={`dot dot-${q.derived ? 'numeric' : q.type}`} />
                         <span className="side-title">{varLabel(q)}</span>
-                        <span className="side-type">
-                          {varTag(q)}
-                          {at >= 0 && <i className="var-badge">{at + 1}</i>}
-                        </span>
+                        {at >= 0 && <i className="var-badge">{at + 1}</i>}
                       </button>
                     </li>
                   );

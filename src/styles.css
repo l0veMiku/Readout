@@ -5626,3 +5626,46 @@ p.hint {
 .data-page .data-status {
   font-size: 11px;
 }
+
+/* 相关分析侧栏：题型由小圆点表达，选中顺序用独立编号，不把类型和编号挤在一列。 */
+.corr-list button {
+  grid-template-columns: 8px minmax(0, 1fr) auto;
+}
+
+.corr-list .side-type {
+  display: none;
+}
+
+.corr-group-label {
+  color: var(--ink-2);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+.corr-group-label span {
+  display: inline-flex;
+  min-width: 20px;
+  justify-content: center;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink-2);
+  font-size: 11px;
+}
+
+.corr-list .var-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--ink);
+  color: #fff;
+  font-family: var(--sans);
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 600;
+  line-height: 1;
+}
