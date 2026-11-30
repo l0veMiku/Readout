@@ -17,6 +17,7 @@ import type { CleaningSummary } from '../lib/cleaning.ts';
 import { scoreNote } from '../lib/scores.ts';
 import { CorrBody } from './Correlation.tsx';
 import type { Correlation } from '../lib/correlation.ts';
+import { SEMANTIC_LABELS, semanticChanges } from '../lib/semantics.ts';
 
 // 交叉/相关章节只在各自的数据对象或效应量开关变化时重渲染；其它选项开关不触发。
 const MemoComparisonBody = memo(ComparisonBody, (a, b) => a.comparison === b.comparison && a.inReport === b.inReport && (a.pro?.effectSize ?? false) === (b.pro?.effectSize ?? false));
@@ -141,6 +142,7 @@ interface ReportProps {
 
 export function Report({ correlation, comparison, dataset, stats, findings, title, aiResults, reliabilities, rows, cleaning, pro, extras, diagnostics }: ReportProps) {
   const included = dataset.questions.filter((q) => q.included);
+  const semantic = semanticChanges(dataset);
   // 专业模式下的口径说明；没启用任何项时为空。
   const proLines = [
     pro.correction
@@ -195,6 +197,7 @@ export function Report({ correlation, comparison, dataset, stats, findings, titl
   const tocSections = [
     ...(pro.on && diagnostics ? [{ id: 'r-overview', label: '专业指标总览' }] : []),
     ...(pro.on && (pro.missingTable || pro.distribution) ? [{ id: 'r-quality', label: '数据质量' }] : []),
+    ...(semantic.length > 0 ? [{ id: 'r-semantics', label: '数据语义' }] : []),
     { id: 'r-questions', label: '逐题分析' },
     ...(comparison ? [{ id: 'r-comparison', label: '交叉分析' }] : []),
     ...(correlation ? [{ id: 'r-correlation', label: '相关分析' }] : []),
@@ -379,6 +382,33 @@ export function Report({ correlation, comparison, dataset, stats, findings, titl
               </div>
             </>
           )}
+        </section>
+      )}
+
+      {semantic.length > 0 && (
+        <section className="r-sec" id="r-semantics">
+          <h2>数据语义与处理</h2>
+          <p className="r-note">以下只记录分析口径，原始上传值没有被覆盖；未列出的列使用自动识别或原始值。</p>
+          <div className="table-scroll">
+            <table className="dist">
+              <thead>
+                <tr>
+                  <th>对象</th>
+                  <th>处理</th>
+                  <th>说明</th>
+                </tr>
+              </thead>
+              <tbody>
+                {semantic.map((change, i) => (
+                  <tr key={`${change.kind}-${change.target}-${i}`}>
+                    <td>{change.target}</td>
+                    <td>{SEMANTIC_LABELS[change.kind]}</td>
+                    <td>{change.detail}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </section>
       )}
 

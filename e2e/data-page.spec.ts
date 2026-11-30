@@ -24,4 +24,11 @@ test('unified data page confirms missing codes without a modal', async ({ page }
   await page.getByLabel('新题组名').fill('自选题组');
   await page.getByRole('button', { name: '合并 2 列为题组' }).click();
   await expect(page.locator('.data-group-input').first()).toHaveValue('自选题组');
+  await page.getByLabel('Q1 的值标签').fill('1=低; 5=高');
+
+  await page.getByRole('button', { name: '生成报告' }).click();
+  await expect(page.locator('.report-wrap')).toBeVisible();
+  await expect(page.getByRole('heading', { name: '数据语义与处理' })).toBeVisible();
+  await expect(page.locator('#r-semantics')).toContainText('自选题组');
+  await expect(page.locator('#r-semantics')).toContainText('值标签');
 });
