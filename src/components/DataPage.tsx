@@ -269,12 +269,17 @@ export function DataPage({ dataset, rows, onChangeType, onToggle, onToggleRevers
       )}
 
       {dataset.groups.length > 0 && (
-        <section className="card data-suggestions">
-          <h2>题组顺序</h2>
-          <p className="hint">子项顺序会影响报告和工作台中的显示顺序；上移/下移只调整语义，不移动原始列。</p>
+        <details className="card data-suggestions data-group-order-card">
+          <summary>题组内顺序 · {dataset.groups.length} 个题组</summary>
+          <p className="hint">
+            下面列出的是题组及其子项，不是新的题目。调整顺序只改变工作台/报告里的展示顺序，不移动原始列，也不改变计分和 α。
+          </p>
           {dataset.groups.map((group) => (
             <div key={group.id} className="data-group-order">
-              <b>{group.title}</b>
+              <div className="data-group-order-head">
+                <b>{group.title}</b>
+                <span>{group.questionIds.length} 个子项</span>
+              </div>
               <ol>
                 {group.questionIds.map((id, i) => {
                   const q = dataset.questions.find((x) => x.id === id);
@@ -282,25 +287,35 @@ export function DataPage({ dataset, rows, onChangeType, onToggle, onToggleRevers
                   return (
                     <li key={id}>
                       <span>{q.subTitle ?? q.title}</span>
-                      <button type="button" className="link" disabled={i === 0} onClick={() => onMoveGroupMember(group.id, id, -1)} aria-label={`上移 ${q.rawTitle}`}>
-                        上移
-                      </button>
-                      <button
-                        type="button"
-                        className="link"
-                        disabled={i === group.questionIds.length - 1}
-                        onClick={() => onMoveGroupMember(group.id, id, 1)}
-                        aria-label={`下移 ${q.rawTitle}`}
-                      >
-                        下移
-                      </button>
+                      <span className="data-move-controls">
+                        <button
+                          type="button"
+                          className="data-move"
+                          disabled={i === 0}
+                          onClick={() => onMoveGroupMember(group.id, id, -1)}
+                          aria-label={`上移 ${q.rawTitle}`}
+                          title="上移"
+                        >
+                          ↑
+                        </button>
+                        <button
+                          type="button"
+                          className="data-move"
+                          disabled={i === group.questionIds.length - 1}
+                          onClick={() => onMoveGroupMember(group.id, id, 1)}
+                          aria-label={`下移 ${q.rawTitle}`}
+                          title="下移"
+                        >
+                          ↓
+                        </button>
+                      </span>
                     </li>
                   );
                 })}
               </ol>
             </div>
           ))}
-        </section>
+        </details>
       )}
 
       <details className="card data-suggestions">
