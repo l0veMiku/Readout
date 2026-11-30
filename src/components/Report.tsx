@@ -30,10 +30,11 @@ interface QuestionSectionsProps {
   extras: Record<string, ReliabilityExtras | null>;
   aiResults: Record<string, AIResult>;
   apaTables: boolean;
+  eagerCharts?: boolean;
 }
 
 // 逐题分析是报告里最重的一块：选项开关只要不影响题目数字或数值格式，就整块跳过重渲染。
-const QuestionSections = memo(function QuestionSections({ dataset, stats, reliabilities, extras, aiResults, apaTables }: QuestionSectionsProps) {
+const QuestionSections = memo(function QuestionSections({ dataset, stats, reliabilities, extras, aiResults, apaTables, eagerCharts }: QuestionSectionsProps) {
   return (
     <>
       {includedItems(dataset).map((item, i) =>
@@ -45,7 +46,7 @@ const QuestionSections = memo(function QuestionSections({ dataset, stats, reliab
               <span className="tag">题组</span>
             </h3>
             <p className="stat-line">题组共 {item.questions.length} 个子项，分别统计如下。</p>
-            <GroupBody questions={item.questions} stats={stats} reliability={reliabilities[item.group.id] ?? null} extras={extras[item.group.id] ?? null} eagerCharts />
+            <GroupBody questions={item.questions} stats={stats} reliability={reliabilities[item.group.id] ?? null} extras={extras[item.group.id] ?? null} eagerCharts={eagerCharts} />
           </section>
         ) : (
           (() => {
@@ -66,7 +67,7 @@ const QuestionSections = memo(function QuestionSections({ dataset, stats, reliab
                 ) : (
                   <>
                     <p className="stat-line">{apaTables ? apaLine(stat, !!q.derived) : sentence(stat, !!q.derived)}</p>
-                    <QuestionBody stat={stat} bare eagerCharts />
+                    <QuestionBody stat={stat} bare eagerCharts={eagerCharts} />
                   </>
                 )}
                 {q.type === 'open' && stat.n > 0 &&
@@ -138,9 +139,10 @@ interface ReportProps {
   pro: ProModeOptions;
   extras: Record<string, ReliabilityExtras | null>;
   diagnostics: Diagnostics | null;
+  eagerCharts?: boolean;
 }
 
-export function Report({ correlation, comparison, dataset, stats, findings, title, aiResults, reliabilities, rows, cleaning, pro, extras, diagnostics }: ReportProps) {
+export function Report({ correlation, comparison, dataset, stats, findings, title, aiResults, reliabilities, rows, cleaning, pro, extras, diagnostics, eagerCharts }: ReportProps) {
   const included = dataset.questions.filter((q) => q.included);
   const semantic = semanticChanges(dataset);
   // 专业模式下的口径说明；没启用任何项时为空。
@@ -414,7 +416,7 @@ export function Report({ correlation, comparison, dataset, stats, findings, titl
 
       <section className="r-sec questions" id="r-questions">
         <h2>逐题分析</h2>
-        <QuestionSections dataset={dataset} stats={stats} reliabilities={reliabilities} extras={extras} aiResults={aiResults} apaTables={pro.apaTables} />
+        <QuestionSections dataset={dataset} stats={stats} reliabilities={reliabilities} extras={extras} aiResults={aiResults} apaTables={pro.apaTables} eagerCharts={eagerCharts} />
       </section>
 
       {comparison && (

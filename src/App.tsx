@@ -90,6 +90,7 @@ export default function App() {
   const [pdfPreview, setPdfPreview] = useState<string[] | null>(null);
   const [pdfPreviewBusy, setPdfPreviewBusy] = useState(false);
   const [pdfPreviewError, setPdfPreviewError] = useState('');
+  const [eagerReportCharts, setEagerReportCharts] = useState(false);
   const [printOpen, setPrintOpen] = useState(false);
   const cancelExport = useRef(false);
 
@@ -179,6 +180,11 @@ export default function App() {
     window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
   }, [view]);
 
+  // 每次进入报告或换数据后先懒挂图表；导出时 prepareReportCharts 再临时全量挂载。
+  useEffect(() => {
+    if (view === 'report') setEagerReportCharts(false);
+  }, [view, dataset?.importedAt]);
+
   // 诊断页的「查看」：回到工作台对应卡片并高亮短暂一下。
   const jumpToCard = (index: number) => {
     setPendingJump(index);
@@ -263,7 +269,21 @@ export default function App() {
 
   // 报告的三个出口都基于当前屏幕上的这份 DOM，导出不会改动分析状态。
   const reportElement = () => document.querySelector<HTMLElement>('.report-wrap .page');
-  const exportHtml = () => {
+
+  // 报告页默认懒挂图表；真正导出/打印时才把全部图表挂上来并等待 SVG 就绪。
+  const prepareReportCharts = async () => {
+    setEagerReportCharts(true);
+    await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+    const deadline = Date.now() + 15000;
+    while (Date.now() < deadline) {
+      const charts = Array.from(document.querySelectorAll<HTMLElement>('.report-wrap .chart'));
+      if (charts.length === 0 || charts.every((chart) => chart.querySelector('svg'))) return;
+      await new Promise((resolve) => setTimeout(resolve, 40));
+    }
+  };
+  const exportHtml = async () => {
+    if (exportState) return;
+    await prepareReportCharts();
     const el = reportElement();
     if (!el) return;
     downloadText(reportFileName(title, 'html'), buildReportHtml(el.outerHTML, title || '问卷分析报告'));
@@ -274,6 +294,7 @@ export default function App() {
     cancelExport.current = false;
     setExportState({ done: 0, total: 0 });
     try {
+      await prepareReportCharts();
       await exportReportPdf({
         element: el,
         title: title || '问卷分析报告',
@@ -299,9 +320,10 @@ export default function App() {
       setPdfPreviewBusy(false);
     }
   };
-  const startPrint = () => {
-    // 先关掉提示层再打印，避免提示层被一起印进 PDF。
+  const startPrint = async () => {
+    // 先关掉提示层再打印，避免提示层被一起印进 PDF；打印前同样要挂齐图表。
     setPrintOpen(false);
+    await prepareReportCharts();
     requestAnimationFrame(() => window.print());
   };
 
@@ -770,13 +792,16 @@ export default function App() {
                     <span>
                       {exportState.done === 0 ? '正在准备 PDF…' : `正在生成 PDF ${exportState.done}/${exportState.total}`}
                     </span>
+                    <span className={`export-progress-track${exportState.total === 0 ? ' indeterminate' : ''}`} role="progressbar" aria-valuemin={0} aria-valuemax={Math.max(exportState.total, 1)} aria-valuenow={exportState.done}>
+                      <span style={{ width: exportState.total === 0 ? '35%' : `${Math.min(100, (exportState.done / exportState.total) * 100)}%` }} />
+                    </span>
                     <button className="link" onClick={() => (cancelExport.current = true)}>
                       取消
                     </button>
                   </div>
                 ) : (
                   <>
-                    <button className="btn ghost" onClick={exportHtml} disabled={pendingIntervals > 0} title="自包含 HTML：内联样式与图表，断网可看">
+                    <button className="btn ghost" onClick={() => void exportHtml()} disabled={pendingIntervals > 0} title="自包含 HTML：内联样式与图表，断网可看">
                       导出 HTML
                     </button>
                     {pdfBlocked ? (
@@ -804,7 +829,7 @@ export default function App() {
             )}
             {pdfPreviewError && <p className="alert">{pdfPreviewError}</p>}
             {pendingIntervals > 0 && <p className="alert report-pending">还有 {pendingIntervals} 处 95% 区间在后台计算，算完后才能打印或导出。</p>}
-            <Report dataset={analysis} stats={stats} findings={findings} title={title} aiResults={aiResults} comparison={comparison} correlation={corr} reliabilities={reliabilities} rows={baseRows} cleaning={cleaning} pro={pro} extras={extras} diagnostics={diagnostics} />
+            <Report dataset={analysis} stats={stats} findings={findings} title={title} aiResults={aiResults} comparison={comparison} correlation={corr} reliabilities={reliabilities} rows={baseRows} cleaning={cleaning} pro={pro} extras={extras} diagnostics={diagnostics} eagerCharts={eagerReportCharts} />
           </div>
         ) : (
           <Home

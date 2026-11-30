@@ -5242,3 +5242,29 @@ button {
   border: 1px solid var(--line);
   box-shadow: 0 1px 4px rgba(31, 41, 51, 0.08);
 }
+
+.export-progress-track {
+  width: 112px;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--line);
+  flex: none;
+}
+
+.export-progress-track > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+  transition: width 160ms ease;
+}
+
+.export-progress-track.indeterminate > span {
+  animation: export-progress-pulse 900ms ease-in-out infinite alternate;
+}
+
+@keyframes export-progress-pulse {
+  from { transform: translateX(-120%); }
+  to { transform: translateX(320%); }
+}
