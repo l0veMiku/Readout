@@ -7,7 +7,7 @@ import { applyMissingCandidates, buildDataset, decodeText, parseGrid, parseWorkb
 import { buildFindings, computeStat, numericSamples, sampleNote, withBootstrap } from './stats.ts';
 import { bootstrapIntervals } from './intervals.ts';
 import { includedItems, mergeQuestions, splitGroup, toggleIncluded } from './groups.ts';
-import { durationInfo, evaluateCleaning, newRule } from './cleaning.ts';
+import { analysisRows, durationInfo, evaluateCleaning, newRule } from './cleaning.ts';
 import { reliability } from './reliability.ts';
 
 function demoDataset() {
@@ -306,7 +306,9 @@ test('low-rate 0/-1 inside a contiguous numeric battery is treated as missing', 
   assert.equal(ds.rows[0].Q1, '-1', '原始值保留');
   const applied = applyMissingCandidates(ds, ds.missingCandidates ?? []);
   assert.deepEqual(applied.questions.slice(0, 4).map((q) => q.type), ['scale', 'scale', 'scale', 'scale']);
-  assert.equal(applied.rows[0].Q1, '');
+  assert.equal(applied.rows[0].Q1, '-1', '分析前 rows 仍保留原值');
+  assert.equal(analysisRows(applied)[0].Q1, '', '分析投影清空缺失码');
+  assert.equal(applied.rawRows?.[0].Q1, '-1', '原始行保留');
   assert.ok(applied.format?.notes.some((n) => n.includes('3 列按确认的未答码处理')));
 
   // 0 是常见有效档位（不是偶尔出现的缺失码）时不能清空。

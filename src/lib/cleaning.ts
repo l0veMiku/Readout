@@ -254,7 +254,8 @@ export function evaluateCleaning(dataset: Dataset): CleaningResult {
 export function analysisRows(dataset: Dataset): Record<string, string>[] {
   const cleaning = dataset.cleaning;
   const hasRules = !!cleaning && hasCleaning(cleaning);
-  if (!hasRules && !dataset.excludeUnfinished) return dataset.rows;
+  const missingByQuestion = dataset.questions.filter((q) => q.missingCodes?.length);
+  if (!hasRules && !dataset.excludeUnfinished && missingByQuestion.length === 0) return dataset.rows;
   let indexed = dataset.rows.map((row, ri) => ({ row, ri }));
   if (hasRules && cleaning) {
     const { status } = evaluateCleaning(dataset);
@@ -265,11 +266,24 @@ export function analysisRows(dataset: Dataset): Record<string, string>[] {
     if (finished) indexed = indexed.filter(({ row }) => (row[finished.id] ?? '').trim() !== '0');
   }
   const codes = new Set((cleaning?.missingCodes ?? []).map((c) => c.trim()).filter(Boolean));
-  if (codes.size === 0) return indexed.map(({ row }) => row);
+  if (codes.size === 0 && missingByQuestion.length === 0) return indexed.map(({ row }) => row);
   return indexed.map(({ row }) => {
+    let changed = false;
     const next = { ...row };
-    for (const key of Object.keys(next)) if (codes.has((next[key] ?? '').trim())) next[key] = '';
-    return next;
+    for (const key of Object.keys(next)) {
+      if (codes.has((next[key] ?? '').trim())) {
+        next[key] = '';
+        changed = true;
+      }
+    }
+    for (const q of missingByQuestion) {
+      const own = new Set((q.missingCodes ?? []).map((c) => c.trim()).filter(Boolean));
+      if (own.has((next[q.id] ?? '').trim())) {
+        next[q.id] = '';
+        changed = true;
+      }
+    }
+    return changed ? next : row;
   });
 }
 

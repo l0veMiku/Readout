@@ -1,0 +1,230 @@
+import { useEffect, useMemo, useState } from 'react';
+import type { Dataset, MissingCandidate, QuestionType } from '../types.ts';
+import { QUESTION_TYPES, TYPE_LABELS } from '../types.ts';
+import { suggestSchema } from '../lib/schemaReview.ts';
+
+interface DataPageProps {
+  dataset: Dataset;
+  rows: Record<string, string>[];
+  onChangeType: (id: string, type: QuestionType) => void;
+  onToggle: (id: string) => void;
+  onToggleReverse: (id: string) => void;
+  onMergeQuestions: (ids: string[], title: string) => void;
+  onSplitGroup: (groupId: string) => void;
+  onApplyMissing: (candidates: MissingCandidate[]) => void;
+  onChangeMissing: (id: string, codes: string[]) => void;
+}
+
+function samples(dataset: Dataset, id: string) {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const row of dataset.rawRows ?? dataset.rows) {
+    const value = (row[id] ?? '').trim();
+    if (value === '' || seen.has(value)) continue;
+    seen.add(value);
+    out.push(value.length > 28 ? `${value.slice(0, 25)}…` : value);
+    if (out.length >= 6) break;
+  }
+  return out;
+}
+
+export function DataPage({ dataset, rows, onChangeType, onToggle, onToggleReverse, onMergeQuestions, onSplitGroup, onApplyMissing, onChangeMissing }: DataPageProps) {
+  const suggestions = useMemo(() => suggestSchema(dataset, rows), [dataset, rows]);
+  const groups = suggestions.filter((s) => s.kind === 'group');
+  const typeSuggestions = new Map(suggestions.filter((s) => s.kind === 'type').map((s) => [s.questionId, s]));
+  const [selected, setSelected] = useState<Set<string>>(() => new Set(dataset.missingCandidates?.map((c) => c.id) ?? []));
+  const candidateKey = (dataset.missingCandidates ?? []).map((c) => c.id).join('|');
+
+  useEffect(() => {
+    setSelected(new Set(dataset.missingCandidates?.map((c) => c.id) ?? []));
+  }, [candidateKey]);
+
+  const missingByQuestion = useMemo(() => {
+    const map = new Map<string, string[]>();
+    for (const c of dataset.missingCandidates ?? []) for (const id of c.questionIds) map.set(id, c.codes);
+    return map;
+  }, [dataset.missingCandidates]);
+
+  const groupTitle = (groupId: string | undefined) => (groupId ? dataset.groups.find((g) => g.id === groupId)?.title ?? groupId : '');
+
+  return (
+    <main className="data-page">
+      <header className="data-head">
+        <div>
+          <h1>数据语义</h1>
+          <p className="work-meta">
+            {dataset.fileName} · {dataset.rows.length} 行 × {dataset.questions.length} 列 · 改动只影响分析，不改原始文件
+          </p>
+        </div>
+        <button type="button" className="btn ghost" onClick={() => (location.hash = '#/workspace')}>
+          返回工作台
+        </button>
+      </header>
+
+      <p className="hint">
+        自动推断只负责建议。这里可以逐列改题型、纳入状态、缺失码、题组和反向计分；改完直接回到工作台看结果。
+      </p>
+
+      {(dataset.missingCandidates ?? []).length > 0 && (
+        <section className="card data-suggestions">
+          <h2>疑似未答码</h2>
+          <p className="hint">确认后只清空下列列中的指定码；不确认则保持原值。可以只选其中几组。</p>
+          {(dataset.missingCandidates ?? []).map((candidate) => {
+            const first = candidate.questionIds[0];
+            const last = candidate.questionIds[candidate.questionIds.length - 1];
+            return (
+              <label key={candidate.id} className="structure-suggestion">
+                <input
+                  type="checkbox"
+                  checked={selected.has(candidate.id)}
+                  onChange={() =>
+                    setSelected((prev) => {
+                      const next = new Set(prev);
+                      if (next.has(candidate.id)) next.delete(candidate.id);
+                      else next.add(candidate.id);
+                      return next;
+                    })
+                  }
+                />
+                <div>
+                  <div className="structure-suggest-head">
+                    <b className="structure-suggest-title">{first}–{last}</b>
+                    <span className="structure-confidence">{candidate.questionIds.length} 列</span>
+                  </div>
+                  <p className="structure-evidence">
+                    候选码：{candidate.codes.join(' / ')} · {candidate.evidence.join(' · ')}
+                  </p>
+                </div>
+              </label>
+            );
+          })}
+          <div className="data-actions">
+            <button
+              type="button"
+              className="btn primary"
+              disabled={selected.size === 0}
+              onClick={() => onApplyMissing((dataset.missingCandidates ?? []).filter((c) => selected.has(c.id)))}
+            >
+              按选中项处理
+            </button>
+          </div>
+        </section>
+      )}
+
+      {groups.length > 0 && (
+        <section className="card data-suggestions">
+          <h2>建议题组</h2>
+          {groups.map((s) => (
+            <div key={s.id} className="structure-suggestion">
+              <div>
+                <div className="structure-suggest-head">
+                  <b className="structure-suggest-title">{s.title}</b>
+                  <span className="structure-confidence">{s.confidence === 'high' ? '高置信' : '需核对'}</span>
+                </div>
+                <p className="structure-evidence">{s.evidence.join(' · ')}</p>
+              </div>
+              <button type="button" className="btn small ghost" onClick={() => onMergeQuestions(s.questionIds, s.title)}>
+                创建题组
+              </button>
+            </div>
+          ))}
+        </section>
+      )}
+
+      <section className="card data-table-card">
+        <div className="table-scroll">
+          <table className="dist data-table">
+            <thead>
+              <tr>
+                <th>纳入</th>
+                <th>原始列 / 样例</th>
+                <th>当前语义</th>
+                <th>缺失码</th>
+                <th>题组</th>
+                <th>反向</th>
+                <th>状态</th>
+              </tr>
+            </thead>
+            <tbody>
+              {dataset.questions.map((q) => {
+                const suggestion = typeSuggestions.get(q.id);
+                const missing = missingByQuestion.get(q.id);
+                const group = groupTitle(q.groupId);
+                return (
+                  <tr key={q.id} className={!q.included ? 'is-excluded' : ''}>
+                    <td>
+                      <input
+                        type="checkbox"
+                        checked={q.included}
+                        aria-label={`纳入 ${q.rawTitle}`}
+                        onChange={() => onToggle(q.id)}
+                      />
+                    </td>
+                    <td>
+                      <b>{q.rawTitle}</b>
+                      <div className="data-samples">{samples(dataset, q.id).map((v) => <span key={v}>{v}</span>)}</div>
+                    </td>
+                    <td>
+                      <select
+                        aria-label={`${q.rawTitle} 的语义`}
+                        value={q.type}
+                        onChange={(e) => onChangeType(q.id, e.target.value as QuestionType)}
+                      >
+                        {QUESTION_TYPES.map((type) => (
+                          <option key={type} value={type}>
+                            {TYPE_LABELS[type]}
+                          </option>
+                        ))}
+                      </select>
+                      {suggestion && suggestion.kind === 'type' && suggestion.to !== q.type && (
+                        <button type="button" className="link data-inline-action" onClick={() => onChangeType(q.id, suggestion.to)}>
+                          建议改为{TYPE_LABELS[suggestion.to]}
+                        </button>
+                      )}
+                    </td>
+                    <td>
+                      <input
+                        className="data-missing-input"
+                        aria-label={`${q.rawTitle} 的缺失码`}
+                        value={(q.missingCodes ?? []).join(', ')}
+                        placeholder={missing ? `候选：${missing.join(' / ')}` : '—'}
+                        onChange={(e) => onChangeMissing(q.id, e.target.value.split(/[,，\s]+/).filter(Boolean))}
+                      />
+                    </td>
+                    <td>
+                      {group ? (
+                        <span>
+                          {group}{' '}
+                          <button type="button" className="link" onClick={() => onSplitGroup(q.groupId!)}>
+                            拆分
+                          </button>
+                        </span>
+                      ) : (
+                        '—'
+                      )}
+                    </td>
+                    <td>
+                      {q.type === 'scale' ? (
+                        <input
+                          type="checkbox"
+                          checked={!!q.reversed}
+                          aria-label={`${q.rawTitle} 反向计分`}
+                          onChange={() => onToggleReverse(q.id)}
+                        />
+                      ) : (
+                        '—'
+                      )}
+                    </td>
+                    <td>
+                      {suggestion ? '有题型建议' : missing ? '待确认缺失码' : '已定义'}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  );
+}

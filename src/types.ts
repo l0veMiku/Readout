@@ -50,6 +50,8 @@ export interface Question {
   schema?: ColumnSchema;
   // 反向计分题：只影响题组的信度计算，各题自己的统计照旧按原始作答。
   reversed?: boolean;
+  // 这一列按缺失处理的原始值；只影响分析投影，不改 rawRows。
+  missingCodes?: string[];
   // 派生题目：由题组的子项算出来，不对应文件里的列。
   derived?: { kind: 'score'; groupId: string };
 }
@@ -93,6 +95,8 @@ export interface Dataset {
   sheet?: string;
   skippedRows: number;
   headers: string[];
+  // 原始行：缺失码确认、语义调整不覆盖它；分析用 rows 是投影。
+  rawRows?: Record<string, string>[];
   rows: Record<string, string>[];
   questions: Question[];
   groups: QuestionGroup[];

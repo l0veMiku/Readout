@@ -1,0 +1,18 @@
+import { expect, test } from '@playwright/test';
+
+test('unified data page confirms missing codes without a modal', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('.dropzone input[type=file]').setInputFiles('fixtures/surveys/op-like-missing.csv');
+  await expect(page.locator('.work-meta')).toContainText('op-like-missing.csv');
+  await expect(page.locator('.modal')).toHaveCount(0);
+
+  await page.getByRole('button', { name: '数据', exact: true }).click();
+  await expect(page.locator('.data-page')).toBeVisible();
+  await expect(page.getByText('疑似未答码')).toBeVisible();
+  await page.getByRole('button', { name: '按选中项处理' }).click();
+
+  await expect(page.locator('.data-table tbody tr').first().locator('select')).toHaveValue('scale');
+  await expect(page.getByRole('button', { name: '创建题组' })).toBeVisible();
+  await page.getByRole('button', { name: '创建题组' }).click();
+  await expect(page.locator('.data-table tbody tr').first()).toContainText('Q1–Q4');
+});

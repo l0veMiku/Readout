@@ -3814,3 +3814,143 @@ button {
   padding-bottom: 10px;
   border-bottom: 1px solid var(--line);
 }
+
+/* 数据语义页 */
+
+.data-page {
+  width: min(1240px, calc(100% - 32px));
+  margin: 0 auto;
+  padding: 28px 0 72px;
+}
+
+.data-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 20px;
+  margin-bottom: 18px;
+}
+
+.data-head h1 {
+  font-size: 28px;
+  margin-bottom: 4px;
+}
+
+.data-head .work-meta {
+  margin: 0;
+}
+
+.data-suggestions {
+  margin-bottom: 16px;
+}
+
+.data-suggestions h2 {
+  font-size: 17px;
+  margin-bottom: 4px;
+}
+
+.data-suggestions > .hint {
+  margin: 0 0 6px;
+}
+
+.data-table-card {
+  padding: 0;
+  overflow: hidden;
+}
+
+.data-table {
+  min-width: 980px;
+}
+
+.data-table th,
+.data-table td {
+  vertical-align: top;
+}
+
+.data-table td:nth-child(1) {
+  width: 42px;
+}
+
+.data-table td:nth-child(2) {
+  min-width: 280px;
+}
+
+.data-table td:nth-child(3) {
+  min-width: 150px;
+}
+
+.data-table td:nth-child(4),
+.data-table td:nth-child(5),
+.data-table td:nth-child(6) {
+  min-width: 100px;
+}
+
+.data-table select {
+  max-width: 148px;
+  padding: 5px 8px;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  background: #fff;
+}
+
+.data-table tr.is-excluded {
+  opacity: 0.52;
+}
+
+.data-samples {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 6px;
+}
+
+.data-samples span {
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink-3);
+  padding: 0 5px;
+  font-family: var(--sans);
+  font-size: 10.5px;
+  line-height: 1.7;
+}
+
+.data-inline-action {
+  display: block;
+  margin-top: 5px;
+  font-family: var(--sans);
+  font-size: 11px;
+}
+
+.data-actions {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 14px;
+  margin-top: 4px;
+  border-top: 1px solid var(--line);
+}
+
+.data-suggestion-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+@media (max-width: 640px) {
+  .data-head {
+    flex-direction: column;
+  }
+}
+
+.data-missing-input {
+  width: 78px;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  background: #fff;
+  padding: 4px 6px;
+  font-family: var(--mono);
+  font-size: 11px;
+}

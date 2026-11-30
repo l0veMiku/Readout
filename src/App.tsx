@@ -35,23 +35,21 @@ import { formatDateTime } from './lib/text.ts';
 import { buildReportHtml } from './lib/exportHtml.ts';
 import { downloadText, reportFileName } from './lib/reportFile.ts';
 import { exportReportPdf } from './lib/exportPdf.ts';
-import type { AIResult, Cleaning, Dataset, Question, QuestionType, ScoreMissing } from './types.ts';
+import type { AIResult, Cleaning, Dataset, MissingCandidate, Question, QuestionType, ScoreMissing } from './types.ts';
 import { PRO_MODE_OFF } from './types.ts';
 import type { ProModeOptions, ScoreForm } from './types.ts';
 import { setScoreForm } from './lib/scores.ts';
 import { reliabilityExtras } from './lib/reliabilityExtras.ts';
 import type { ReliabilityExtras } from './lib/reliabilityExtras.ts';
 import { ProModePanel } from './components/ProModePanel.tsx';
-import { SchemaReview } from './components/SchemaReview.tsx';
-import { MissingReview } from './components/MissingReview.tsx';
+import { DataPage } from './components/DataPage.tsx';
 import { DiagnosticsPage } from './components/DiagnosticsPage.tsx';
 import { buildDiagnostics } from './lib/diagnostics.ts';
-import { rememberGroupTitle, suggestSchema } from './lib/schemaReview.ts';
-import type { SchemaSuggestion } from './lib/schemaReview.ts';
 
-type View = 'home' | 'workspace' | 'compare' | 'correlation' | 'diagnostics' | 'report';
+type View = 'home' | 'data' | 'workspace' | 'compare' | 'correlation' | 'diagnostics' | 'report';
 
 function readHash(): View {
+  if (location.hash === '#/data') return 'data';
   if (location.hash === '#/workspace') return 'workspace';
   if (location.hash === '#/report') return 'report';
   if (location.hash === '#/compare') return 'compare';
@@ -82,9 +80,6 @@ export default function App() {
   const [retainOpen, setRetainOpen] = useState(false);
   const [retainError, setRetainError] = useState('');
   const [snapshot, setSnapshot] = useState<WorkspaceSnapshot | null>(null);
-  const [schemaReview, setSchemaReview] = useState<SchemaSuggestion[] | null>(null);
-  const [schemaReviewOpen, setSchemaReviewOpen] = useState(false);
-  const [missingReview, setMissingReview] = useState<{ dataset: Dataset; name: string } | null>(null);
   const retainRef = useRef(retain);
   retainRef.current = retain;
   const datasetRef = useRef<Dataset | null>(dataset);
@@ -216,40 +211,17 @@ export default function App() {
     setCorrVars([]);
     setAiResults({});
     setTitle(name.replace(/\.[^.]+$/, ''));
-    const suggestions = suggestSchema(ds, analysisRows(ds));
-    setSchemaReview(suggestions.length > 0 ? suggestions : null);
-    setSchemaReviewOpen(suggestions.length > 0);
     go('workspace');
   };
 
-  const beginAdopt = (ds: Dataset, name: string) => {
-    if (ds.missingCandidates?.length) {
-      setMissingReview({ dataset: ds, name });
-      return;
-    }
-    adopt(ds, name);
-  };
-
-  const applyMissingReview = (candidates: import('./types.ts').MissingCandidate[]) => {
-    if (!missingReview) return;
-    const pending = missingReview;
-    const selected = new Set(candidates.map((c) => c.id));
-    const next = applyMissingCandidates(pending.dataset, candidates);
-    const remaining = (pending.dataset.missingCandidates ?? []).filter((c) => !selected.has(c.id));
-    if (remaining.length > 0) {
-      // 用户只确认了一部分候选，继续让用户看剩下的。
-      setMissingReview({ dataset: { ...next, missingCandidates: remaining }, name: pending.name });
-      return;
-    }
-    setMissingReview(null);
-    adopt(next, pending.name);
-  };
-
-  const skipMissingReview = () => {
-    if (!missingReview) return;
-    const pending = missingReview;
-    setMissingReview(null);
-    adopt(pending.dataset, pending.name);
+  const applyMissing = (candidates: MissingCandidate[]) => {
+    setDataset((d) => {
+      if (!d) return d;
+      const selected = new Set(candidates.map((c) => c.id));
+      const remaining = (d.missingCandidates ?? []).filter((c) => !selected.has(c.id));
+      const next = applyMissingCandidates(d, candidates);
+      return remaining.length > 0 ? { ...next, missingCandidates: remaining } : next;
+    });
   };
 
   const clearRetained = () => {
@@ -286,47 +258,6 @@ export default function App() {
     go('workspace');
   };
 
-  const closeSchemaReview = () => {
-    setSchemaReviewOpen(false);
-    setSchemaReview(null);
-  };
-
-  const removeSchemaSuggestion = (id: string) => {
-    const remaining = (schemaReview ?? []).filter((s) => s.id !== id);
-    setSchemaReview(remaining.length > 0 ? remaining : null);
-    if (remaining.length === 0) setSchemaReviewOpen(false);
-  };
-
-  const updateSchemaTitle = (id: string, title: string) => {
-    setSchemaReview((items) => items?.map((item) => (item.id === id && item.kind === 'group' ? { ...item, title } : item)) ?? null);
-  };
-
-  const acceptSchemaSuggestion = (suggestion: SchemaSuggestion) => {
-    setDataset((d) => {
-      if (!d) return d;
-      return suggestion.kind === 'group'
-        ? mergeQuestions(d, suggestion.questionIds, suggestion.title)
-        : { ...d, questions: d.questions.map((q) => (q.id === suggestion.questionId ? withUserSchema(q, suggestion.to) : q)) };
-    });
-    if (suggestion.kind === 'group') rememberGroupTitle(suggestion.prefix, suggestion.count, suggestion.title);
-    removeSchemaSuggestion(suggestion.id);
-  };
-
-  const acceptAllSchemaSuggestions = () => {
-    if (!dataset || !schemaReview?.length) return;
-    let next = dataset;
-    for (const suggestion of schemaReview) {
-      if (suggestion.kind === 'group') {
-        next = mergeQuestions(next, suggestion.questionIds, suggestion.title);
-        rememberGroupTitle(suggestion.prefix, suggestion.count, suggestion.title);
-      } else {
-        next = { ...next, questions: next.questions.map((q) => (q.id === suggestion.questionId ? withUserSchema(q, suggestion.to) : q)) };
-      }
-    }
-    setDataset(next);
-    closeSchemaReview();
-  };
-
   // 报告的三个出口都基于当前屏幕上的这份 DOM，导出不会改动分析状态。
   const reportElement = () => document.querySelector<HTMLElement>('.report-wrap .page');
   const exportHtml = () => {
@@ -357,7 +288,7 @@ export default function App() {
   };
 
   const load = async (file: File) => {
-    beginAdopt(await parseFile(file), file.name);
+    adopt(await parseFile(file), file.name);
   };
 
   const loadMany = async (files: File[]) => {
@@ -365,14 +296,14 @@ export default function App() {
     if (!data) throw new Error('没有找到问卷数据文件。');
     const ds = await parseFile(data);
     if (!mapping) {
-      beginAdopt(ds, data.name);
+      adopt(ds, data.name);
       return;
     }
     const { text } = decodeText(await mapping.arrayBuffer());
     const map = parseQualtricsQuestions(text);
     if (Object.keys(map).length === 0) throw new Error('映射文件里没有 qnames/question 两列。');
     if (ds.format?.id !== 'qualtrics') throw new Error('题干映射只适用于 Qualtrics 导出。');
-    beginAdopt(applyQuestionMap(ds, map), data.name);
+    adopt(applyQuestionMap(ds, map), data.name);
   };
 
   const loadDemo = async () => {
@@ -381,12 +312,13 @@ export default function App() {
     const text = await res.text();
     // 去掉 BOM 后按 UTF-8 重建，保证与用户上传同一解析路径。
     const file = new File([text.replace(/^\ufeff/, '')], DEMO_NAME, { type: 'text/csv' });
-    beginAdopt(await parseFile(file), file.name);
+    adopt(await parseFile(file), file.name);
   };
 
   // 计入分析的问卷。没有清洗设置时就是 dataset.rows 本身；原始行、清洗设置和纳入的题都没变时沿用同一个数组，统计缓存才用得上。
   const includedKey = dataset ? dataset.questions.filter((q) => q.included).map((q) => q.id).join(' ') : '';
-  const baseRows = useMemo(() => (dataset ? analysisRows(dataset) : []), [dataset?.rows, dataset?.cleaning, dataset?.excludeUnfinished, includedKey]);
+  const missingKey = dataset ? dataset.questions.map((q) => `${q.id}:${(q.missingCodes ?? []).join(',')}`).join('|') : '';
+  const baseRows = useMemo(() => (dataset ? analysisRows(dataset) : []), [dataset?.rows, dataset?.cleaning, dataset?.excludeUnfinished, includedKey, missingKey]);
   // 维度得分：题目和每一行的得分都在这里算出来，不写回原始数据。定义没变时沿用同一份状态，带得分列的行才不会换新。
   const scoreRef = useRef<{ rows: Record<string, string>[]; states: ScoreState[] }>({ rows: [], states: [] });
   const scoreList = useMemo(() => {
@@ -523,6 +455,16 @@ export default function App() {
   const cleaning = useMemo<CleaningSummary | null>(() => (dataset ? cleaningSummary(dataset) : null), [dataset]);
   const applyCleaning = (next: Cleaning | undefined) => setDataset((d) => (d ? { ...d, cleaning: next } : d));
 
+  const changeMissing = (id: string, codes: string[]) =>
+    setDataset((d) =>
+      d
+        ? {
+            ...d,
+            questions: d.questions.map((q) => (q.id === id ? { ...q, ...(codes.length > 0 ? { missingCodes: codes } : { missingCodes: undefined }) } : q)),
+          }
+        : d,
+    );
+
   const changeType = (id: string, type: QuestionType) =>
     setDataset((d) =>
       d
@@ -573,6 +515,7 @@ export default function App() {
   };
 
   const [cleaningOpen, setCleaningOpen] = useState(false);
+  const showData = view === 'data' && !!dataset;
   const showReport = view === 'report' && !!dataset;
   const showWorkspace = view === 'workspace' && !!dataset;
   const showCompare = view === 'compare' && !!dataset;
@@ -614,7 +557,7 @@ export default function App() {
 
   return (
     <>
-      {showWorkspace || showCompare || showCorrelation || showDiagnostics || showReport ? (
+      {showData || showWorkspace || showCompare || showCorrelation || showDiagnostics || showReport ? (
         <header className={`topbar${showReport ? ' report-topbar' : ''}`}>
           {showReport ? (
             <div className="report-masthead">
@@ -628,6 +571,9 @@ export default function App() {
             <>
               <Brand onClick={() => go('home')} />
               <nav className="topbar-nav" aria-label="页面">
+                <button className={showData ? 'active' : ''} onClick={() => go('data')}>
+                  数据
+                </button>
                 <button className={showWorkspace ? 'active' : ''} onClick={() => go('workspace')}>
                   工作台
                 </button>
@@ -675,7 +621,19 @@ export default function App() {
       ) : null}
 
       <ErrorBoundary key={`${view}:${dataset?.importedAt ?? ''}`}>
-        {showWorkspace && analysis ? (
+        {showData && dataset ? (
+          <DataPage
+            dataset={dataset}
+            rows={baseRows}
+            onChangeType={changeType}
+            onToggle={toggle}
+            onToggleReverse={reverse}
+            onMergeQuestions={mergeIntoGroup}
+            onSplitGroup={split}
+            onApplyMissing={applyMissing}
+            onChangeMissing={changeMissing}
+          />
+        ) : showWorkspace && analysis ? (
           <Workspace
             dataset={analysis}
             stats={stats}
@@ -795,30 +753,6 @@ export default function App() {
           />
         )}
       </ErrorBoundary>
-
-      {missingReview && missingReview.dataset.missingCandidates && (
-        <Modal title="先确认缺失码" wide onClose={skipMissingReview}>
-          <MissingReview
-            key={(missingReview.dataset.missingCandidates ?? []).map((c) => c.id).join('|')}
-            candidates={missingReview.dataset.missingCandidates}
-            onApply={applyMissingReview}
-            onSkip={skipMissingReview}
-          />
-        </Modal>
-      )}
-
-      {schemaReviewOpen && schemaReview && schemaReview.length > 0 && (
-        <Modal title="结构复核" wide onClose={closeSchemaReview}>
-          <SchemaReview
-            suggestions={schemaReview}
-            onTitle={updateSchemaTitle}
-            onAccept={acceptSchemaSuggestion}
-            onIgnore={removeSchemaSuggestion}
-            onAcceptAll={acceptAllSchemaSuggestions}
-            onSkip={closeSchemaReview}
-          />
-        </Modal>
-      )}
 
       {retainOpen && (
         <Modal title="本机保留" onClose={() => setRetainOpen(false)}>
