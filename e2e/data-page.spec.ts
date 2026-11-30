@@ -11,7 +11,10 @@ test('unified data page confirms missing codes without a modal', async ({ page }
   await expect(page.getByText('疑似未答码')).toBeVisible();
   await page.getByRole('button', { name: '按选中项处理' }).click();
 
-  await expect(page.locator('.data-table tbody tr').first().locator('select')).toHaveValue('scale');
+  await page.locator('.data-table tbody tr').first().click();
+  await expect(page.locator('.data-inspector select')).toHaveValue('scale');
+
+  await page.getByRole('tab', { name: /^题组/ }).click();
   await expect(page.getByRole('button', { name: '创建题组' })).toBeVisible();
   await page.getByRole('button', { name: '创建题组' }).click();
   const groupInput = page.locator('.data-group-input').first();
@@ -19,11 +22,16 @@ test('unified data page confirms missing codes without a modal', async ({ page }
   await groupInput.fill('改名后的题组');
   await expect(groupInput).toHaveValue('改名后的题组');
 
+  await page.getByRole('tab', { name: /^列/ }).click();
   await page.getByLabel('选择 Q1').check();
   await page.getByLabel('选择 Q3').check();
+  await page.getByRole('tab', { name: /^题组/ }).click();
   await page.getByLabel('新题组名').fill('自选题组');
-  await page.getByRole('button', { name: '合并 2 列为题组' }).click();
+  await page.getByRole('button', { name: '合并 2 列' }).click();
   await expect(page.locator('.data-group-input').first()).toHaveValue('自选题组');
+
+  await page.getByRole('tab', { name: /^列/ }).click();
+  await page.locator('.data-table tbody tr').filter({ hasText: 'Q1' }).first().click();
   await page.getByLabel('Q1 的值标签').fill('1=低; 5=高');
 
   await page.getByRole('button', { name: '生成报告' }).click();
