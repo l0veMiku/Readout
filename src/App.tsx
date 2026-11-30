@@ -26,7 +26,7 @@ import type { CleaningSummary } from './lib/cleaning.ts';
 import { scoreStates, setScore, withScores } from './lib/scores.ts';
 import type { ScoreState } from './lib/scores.ts';
 import { bootstrapPool } from './lib/bootstrapPool.ts';
-import { includedItems, mergeQuestions, splitGroup, toggleIncluded, toggleReversed } from './lib/groups.ts';
+import { includedItems, mergeQuestions, renameGroup, splitGroup, toggleIncluded, toggleReversed } from './lib/groups.ts';
 import { summarizeOpenQuestion } from './lib/ai.ts';
 import { loadKey, loadRetain, saveRetain } from './lib/storage.ts';
 import { clearSnapshot, loadSnapshot, saveSnapshot } from './lib/snapshot.ts';
@@ -510,6 +510,7 @@ export default function App() {
   const toggle = (id: string) => setDataset((d) => (d ? toggleIncluded(d, id) : d));
 
   const mergeIntoGroup = (ids: string[], groupTitle: string) => setDataset((d) => (d ? mergeQuestions(d, ids, groupTitle) : d));
+  const renameIntoGroup = (groupId: string, groupTitle: string) => setDataset((d) => (d ? renameGroup(d, groupId, groupTitle) : d));
   const split = (groupId: string) => setDataset((d) => (d ? splitGroup(d, groupId) : d));
   const reverse = (id: string) => setDataset((d) => (d ? toggleReversed(d, id) : d));
   const score = (groupId: string, missing: ScoreMissing | null) => setDataset((d) => (d ? setScore(d, groupId, missing) : d));
@@ -643,6 +644,7 @@ export default function App() {
             onApplyMissing={applyMissing}
             onChangeMissing={changeMissing}
             onChangeLabels={changeLabels}
+            onRenameGroup={renameIntoGroup}
           />
         ) : showWorkspace && analysis ? (
           <Workspace

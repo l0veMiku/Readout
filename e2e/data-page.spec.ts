@@ -14,5 +14,14 @@ test('unified data page confirms missing codes without a modal', async ({ page }
   await expect(page.locator('.data-table tbody tr').first().locator('select')).toHaveValue('scale');
   await expect(page.getByRole('button', { name: '创建题组' })).toBeVisible();
   await page.getByRole('button', { name: '创建题组' }).click();
-  await expect(page.locator('.data-table tbody tr').first()).toContainText('Q1–Q4');
+  const groupInput = page.locator('.data-group-input').first();
+  await expect(groupInput).toHaveValue('Q1–Q4');
+  await groupInput.fill('改名后的题组');
+  await expect(groupInput).toHaveValue('改名后的题组');
+
+  await page.getByLabel('选择 Q1').check();
+  await page.getByLabel('选择 Q3').check();
+  await page.getByLabel('新题组名').fill('自选题组');
+  await page.getByRole('button', { name: '合并 2 列为题组' }).click();
+  await expect(page.locator('.data-group-input').first()).toHaveValue('自选题组');
 });

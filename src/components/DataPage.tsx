@@ -14,6 +14,7 @@ interface DataPageProps {
   onApplyMissing: (candidates: MissingCandidate[]) => void;
   onChangeMissing: (id: string, codes: string[]) => void;
   onChangeLabels: (id: string, labels: { value: string; label: string }[]) => void;
+  onRenameGroup: (groupId: string, title: string) => void;
 }
 
 function parseLabels(raw: string): { value: string; label: string }[] {
@@ -43,11 +44,13 @@ function samples(dataset: Dataset, id: string) {
   return out;
 }
 
-export function DataPage({ dataset, rows, onChangeType, onToggle, onToggleReverse, onMergeQuestions, onSplitGroup, onApplyMissing, onChangeMissing, onChangeLabels }: DataPageProps) {
+export function DataPage({ dataset, rows, onChangeType, onToggle, onToggleReverse, onMergeQuestions, onSplitGroup, onApplyMissing, onChangeMissing, onChangeLabels, onRenameGroup }: DataPageProps) {
   const suggestions = useMemo(() => suggestSchema(dataset, rows), [dataset, rows]);
   const groups = suggestions.filter((s) => s.kind === 'group');
   const typeSuggestions = new Map(suggestions.filter((s) => s.kind === 'type').map((s) => [s.questionId, s]));
   const [selected, setSelected] = useState<Set<string>>(() => new Set(dataset.missingCandidates?.map((c) => c.id) ?? []));
+  const [mergeSelected, setMergeSelected] = useState<Set<string>>(() => new Set());
+  const [mergeTitle, setMergeTitle] = useState('');
   const candidateKey = (dataset.missingCandidates ?? []).map((c) => c.id).join('|');
 
   useEffect(() => {
@@ -61,6 +64,15 @@ export function DataPage({ dataset, rows, onChangeType, onToggle, onToggleRevers
   }, [dataset.missingCandidates]);
 
   const groupTitle = (groupId: string | undefined) => (groupId ? dataset.groups.find((g) => g.id === groupId)?.title ?? groupId : '');
+  const mergeQuestions = dataset.questions.filter((q) => mergeSelected.has(q.id));
+  const firstMerge = mergeQuestions[0];
+  const toggleMerge = (id: string) =>
+    setMergeSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
 
   return (
     <main className="data-page">
@@ -146,11 +158,43 @@ export function DataPage({ dataset, rows, onChangeType, onToggle, onToggleRevers
         </section>
       )}
 
+      {mergeSelected.size > 0 && (
+        <section className="card data-suggestions data-merge-bar">
+          <h2>合并为题组</h2>
+          <p className="hint">已选 {mergeSelected.size} 列。至少选择两列；合并后原题组成员会移到新题组。</p>
+          <div className="data-merge-controls">
+            <input
+              aria-label="新题组名"
+              value={mergeTitle}
+              onChange={(e) => setMergeTitle(e.target.value)}
+              placeholder={firstMerge?.title ?? '题组名称'}
+            />
+            <button
+              type="button"
+              className="btn primary"
+              disabled={mergeSelected.size < 2}
+              onClick={() => {
+                if (mergeSelected.size < 2) return;
+                onMergeQuestions([...mergeSelected], mergeTitle.trim() || firstMerge?.title || '题组');
+                setMergeSelected(new Set());
+                setMergeTitle('');
+              }}
+            >
+              合并 {mergeSelected.size} 列为题组
+            </button>
+            <button type="button" className="btn ghost" onClick={() => setMergeSelected(new Set())}>
+              清空选择
+            </button>
+          </div>
+        </section>
+      )}
+
       <section className="card data-table-card">
         <div className="table-scroll">
           <table className="dist data-table">
             <thead>
               <tr>
+                <th>选</th>
                 <th>纳入</th>
                 <th>原始列 / 样例</th>
                 <th>当前语义</th>
@@ -168,6 +212,15 @@ export function DataPage({ dataset, rows, onChangeType, onToggle, onToggleRevers
                 const group = groupTitle(q.groupId);
                 return (
                   <tr key={q.id} className={!q.included ? 'is-excluded' : ''}>
+                    <td>
+                      <input
+                        type="checkbox"
+                        checked={mergeSelected.has(q.id)}
+                        aria-label={`选择 ${q.rawTitle}`}
+                        disabled={q.type === 'meta'}
+                        onChange={() => toggleMerge(q.id)}
+                      />
+                    </td>
                     <td>
                       <input
                         type="checkbox"
@@ -218,8 +271,13 @@ export function DataPage({ dataset, rows, onChangeType, onToggle, onToggleRevers
                     </td>
                     <td>
                       {group ? (
-                        <span>
-                          {group}{' '}
+                        <span className="data-group-cell">
+                          <input
+                            className="data-group-input"
+                            aria-label={`${group} 的名称`}
+                            value={group}
+                            onChange={(e) => onRenameGroup(q.groupId!, e.target.value)}
+                          />
                           <button type="button" className="link" onClick={() => onSplitGroup(q.groupId!)}>
                             拆分
                           </button>

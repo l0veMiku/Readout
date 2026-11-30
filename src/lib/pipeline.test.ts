@@ -6,7 +6,7 @@ import { applyMissingCandidate, detectBatteryMissing, inferQuestions, inferType,
 import { applyMissingCandidates, buildDataset, decodeText, parseGrid, parseWorkbook } from './parse.ts';
 import { buildFindings, computeStat, numericSamples, sampleNote, withBootstrap } from './stats.ts';
 import { bootstrapIntervals } from './intervals.ts';
-import { includedItems, mergeQuestions, splitGroup, toggleIncluded } from './groups.ts';
+import { includedItems, mergeQuestions, renameGroup, splitGroup, toggleIncluded } from './groups.ts';
 import { analysisRows, durationInfo, evaluateCleaning, newRule } from './cleaning.ts';
 import { reliability } from './reliability.ts';
 
@@ -532,6 +532,10 @@ test('questions can be merged, ignored as a group and split again', () => {
   assert.equal(merged.groups[0].title, '两题');
   assert.ok(merged.questions[0].groupId);
   assert.equal(includedItems(merged).length, 2);
+
+  const renamed = renameGroup(merged, merged.groups[0].id, '新题组');
+  assert.equal(renamed.groups[0].title, '新题组');
+  assert.equal(renameGroup(merged, merged.groups[0].id, '   ').groups[0].title, '两题');
 
   const ignored = toggleIncluded(merged, merged.questions[0].id);
   assert.ok(ignored.questions.filter((q) => q.groupId).every((q) => !q.included));

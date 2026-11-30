@@ -62,6 +62,15 @@ export function mergeQuestions(dataset: Dataset, ids: string[], title: string): 
   });
 }
 
+export function renameGroup(dataset: Dataset, groupId: string, title: string): Dataset {
+  const next = title.trim();
+  if (!next) return dataset;
+  return {
+    ...dataset,
+    groups: dataset.groups.map((g) => (g.id === groupId ? { ...g, title: next } : g)),
+  };
+}
+
 export function splitGroup(dataset: Dataset, groupId: string): Dataset {
   // 题组没了，它的维度得分也不该留下；否则重新合并出同一个题组 id 时得分会自己回来。
   const scores = { ...(dataset.scores ?? {}) };
