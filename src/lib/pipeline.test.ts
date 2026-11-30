@@ -6,7 +6,7 @@ import { applyMissingCandidate, detectBatteryMissing, inferQuestions, inferType,
 import { applyMissingCandidates, buildDataset, decodeText, parseGrid, parseWorkbook } from './parse.ts';
 import { buildFindings, computeStat, numericSamples, sampleNote, withBootstrap } from './stats.ts';
 import { bootstrapIntervals } from './intervals.ts';
-import { includedItems, mergeQuestions, renameGroup, splitGroup, toggleIncluded } from './groups.ts';
+import { includedItems, mergeQuestions, moveGroupMember, renameGroup, splitGroup, toggleIncluded } from './groups.ts';
 import { analysisRows, durationInfo, evaluateCleaning, newRule } from './cleaning.ts';
 import { reliability } from './reliability.ts';
 
@@ -41,6 +41,15 @@ test('demo data shows a usable reliability and a few careless responses', () => 
   const fast = { ...newRule('duration'), maxSeconds: 60 };
   const hits = evaluateCleaning({ ...ds, cleaning: { rules: [fast], includeFlagged: true, overrides: {} } }).counts[fast.id];
   assert.ok(hits >= 4 && hits <= 12, `${hits} responses under a minute`);
+});
+
+test('custom multi-select separators are literal and per question', () => {
+  assert.deepEqual(splitMultiDetailed('A;B|C', '|').map((x) => x.name), ['A;B', 'C']);
+  const q: Question = { id: 'q', title: '工具', rawTitle: 'q', type: 'multi', included: true, multiSeparator: '|' };
+  const s = computeStat(q, [{ q: 'A;B|C' }, { q: 'C|A;B' }]);
+  assert.equal(s.kind, 'multi');
+  if (s.kind !== 'multi') return;
+  assert.deepEqual(s.options.map((o) => [o.name, o.count]), [['A;B', 2], ['C', 2]]);
 });
 
 test('multi-select splits on separators and counts people, not ticks', () => {
@@ -536,6 +545,12 @@ test('questions can be merged, ignored as a group and split again', () => {
   const renamed = renameGroup(merged, merged.groups[0].id, '新题组');
   assert.equal(renamed.groups[0].title, '新题组');
   assert.equal(renameGroup(merged, merged.groups[0].id, '   ').groups[0].title, '两题');
+
+  const reversedOrder = moveGroupMember(merged, merged.groups[0].id, merged.questions[1].id, -1);
+  assert.deepEqual(reversedOrder.groups[0].questionIds, [merged.questions[1].id, merged.questions[0].id]);
+  const items = includedItems(reversedOrder);
+  assert.equal(items[0].kind, 'group');
+  if (items[0].kind === 'group') assert.deepEqual(items[0].questions.map((q) => q.id), [merged.questions[1].id, merged.questions[0].id]);
 
   const ignored = toggleIncluded(merged, merged.questions[0].id);
   assert.ok(ignored.questions.filter((q) => q.groupId).every((q) => !q.included));

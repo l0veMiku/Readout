@@ -54,6 +54,10 @@ export interface Question {
   missingCodes?: string[];
   // 原始值到显示标签的映射；数组顺序就是展示/量表的顺序。
   valueLabels?: { value: string; label: string }[];
+  // 多选分隔符；空表示自动识别常用分隔符。
+  multiSeparator?: string;
+  // 首次导入时的自动题型；用户改题型后保留，用于数据页/报告的差异说明。
+  inferredType?: QuestionType;
   // 派生题目：由题组的子项算出来，不对应文件里的列。
   derived?: { kind: 'score'; groupId: string };
 }

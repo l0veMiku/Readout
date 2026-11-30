@@ -13,7 +13,10 @@ export function semanticChanges(dataset: Dataset): SemanticChange[] {
   const changes: SemanticChange[] = [];
 
   for (const q of dataset.questions) {
-    if (q.schema?.source === 'user') changes.push({ target: q.title, kind: 'type', detail: `题型改为${TYPE_LABELS[q.type]}` });
+    if (q.schema?.source === 'user') {
+      const from = q.inferredType && q.inferredType !== q.type ? `${TYPE_LABELS[q.inferredType]} → ` : '';
+      changes.push({ target: q.title, kind: 'type', detail: `${from}${TYPE_LABELS[q.type]}` });
+    }
   }
   for (const q of dataset.questions) {
     if (q.missingCodes?.length) changes.push({ target: q.title, kind: 'missing', detail: q.missingCodes.join(' / ') });
@@ -28,7 +31,8 @@ export function semanticChanges(dataset: Dataset): SemanticChange[] {
     }
   }
   for (const g of dataset.groups) {
-    const members = dataset.questions.filter((q) => q.groupId === g.id);
+    const order = new Map(g.questionIds.map((id, i) => [id, i]));
+    const members = dataset.questions.filter((q) => q.groupId === g.id).sort((a, b) => (order.get(a.id) ?? Number.MAX_SAFE_INTEGER) - (order.get(b.id) ?? Number.MAX_SAFE_INTEGER));
     if (members.length > 0) changes.push({ target: `题组「${g.title}」`, kind: 'group', detail: members.map(titleOf).join('、') });
   }
   for (const q of dataset.questions) {

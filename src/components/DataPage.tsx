@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import type { Dataset, MissingCandidate, QuestionType } from '../types.ts';
 import { QUESTION_TYPES, TYPE_LABELS } from '../types.ts';
 import { suggestSchema } from '../lib/schemaReview.ts';
+import { applySemanticConfig, exportSemanticConfig, parseLabelRows, parseSemanticConfig } from '../lib/semanticsConfig.ts';
+import { downloadText, safeFileName } from '../lib/reportFile.ts';
 
 interface DataPageProps {
   dataset: Dataset;
@@ -14,7 +16,11 @@ interface DataPageProps {
   onApplyMissing: (candidates: MissingCandidate[]) => void;
   onChangeMissing: (id: string, codes: string[]) => void;
   onChangeLabels: (id: string, labels: { value: string; label: string }[]) => void;
+  onChangeMultiSeparator: (id: string, separator: string) => void;
   onRenameGroup: (groupId: string, title: string) => void;
+  onMoveGroupMember: (groupId: string, questionId: string, delta: -1 | 1) => void;
+  onReplaceDataset: (dataset: Dataset) => void;
+  onApplyBulkLabels: (updates: Record<string, { value: string; label: string }[]>) => void;
 }
 
 function parseLabels(raw: string): { value: string; label: string }[] {
@@ -44,13 +50,15 @@ function samples(dataset: Dataset, id: string) {
   return out;
 }
 
-export function DataPage({ dataset, rows, onChangeType, onToggle, onToggleReverse, onMergeQuestions, onSplitGroup, onApplyMissing, onChangeMissing, onChangeLabels, onRenameGroup }: DataPageProps) {
+export function DataPage({ dataset, rows, onChangeType, onToggle, onToggleReverse, onMergeQuestions, onSplitGroup, onApplyMissing, onChangeMissing, onChangeLabels, onRenameGroup, onChangeMultiSeparator, onMoveGroupMember, onReplaceDataset, onApplyBulkLabels }: DataPageProps) {
   const suggestions = useMemo(() => suggestSchema(dataset, rows), [dataset, rows]);
   const groups = suggestions.filter((s) => s.kind === 'group');
   const typeSuggestions = new Map(suggestions.filter((s) => s.kind === 'type').map((s) => [s.questionId, s]));
   const [selected, setSelected] = useState<Set<string>>(() => new Set(dataset.missingCandidates?.map((c) => c.id) ?? []));
   const [mergeSelected, setMergeSelected] = useState<Set<string>>(() => new Set());
   const [mergeTitle, setMergeTitle] = useState('');
+  const [bulkLabels, setBulkLabels] = useState('');
+  const [notice, setNotice] = useState('');
   const candidateKey = (dataset.missingCandidates ?? []).map((c) => c.id).join('|');
 
   useEffect(() => {
@@ -83,14 +91,47 @@ export function DataPage({ dataset, rows, onChangeType, onToggle, onToggleRevers
             {dataset.fileName} · {dataset.rows.length} 行 × {dataset.questions.length} 列 · 改动只影响分析，不改原始文件
           </p>
         </div>
-        <button type="button" className="btn ghost" onClick={() => (location.hash = '#/workspace')}>
-          返回工作台
-        </button>
+        <div className="data-head-actions">
+          <button
+            type="button"
+            className="btn ghost"
+            onClick={() => {
+              const config = exportSemanticConfig(dataset);
+              downloadText(`${safeFileName(dataset.fileName.replace(/\.[^.]+$/, ''))}-语义.json`, JSON.stringify(config, null, 2), 'application/json');
+            }}
+          >
+            导出语义
+          </button>
+          <label className="btn ghost">
+            导入语义
+            <input
+              type="file"
+              accept=".json,application/json"
+              hidden
+              onChange={async (e) => {
+                const file = e.target.files?.[0];
+                e.target.value = '';
+                if (!file) return;
+                try {
+                  const result = applySemanticConfig(dataset, parseSemanticConfig(await file.text()));
+                  onReplaceDataset(result.dataset);
+                  setNotice(`已应用 ${result.applied} 列语义${result.skipped ? `，另有 ${result.skipped} 列未匹配` : ''}。`);
+                } catch (err) {
+                  setNotice(err instanceof Error ? err.message : '语义文件读取失败');
+                }
+              }}
+            />
+          </label>
+          <button type="button" className="btn ghost" onClick={() => (location.hash = '#/workspace')}>
+            返回工作台
+          </button>
+        </div>
       </header>
 
       <p className="hint">
-        自动推断只负责建议。这里可以逐列改题型、纳入状态、缺失码、题组和反向计分；改完直接回到工作台看结果。
+        自动推断只负责建议。这里可以逐列改题型、纳入状态、缺失码、值标签、多选分隔符、题组和反向计分；改完直接回到工作台看结果。
       </p>
+      {notice && <p className="alert">{notice}</p>}
 
       {(dataset.missingCandidates ?? []).length > 0 && (
         <section className="card data-suggestions">
@@ -189,6 +230,82 @@ export function DataPage({ dataset, rows, onChangeType, onToggle, onToggleRevers
         </section>
       )}
 
+      {dataset.groups.length > 0 && (
+        <section className="card data-suggestions">
+          <h2>题组顺序</h2>
+          <p className="hint">子项顺序会影响报告和工作台中的显示顺序；上移/下移只调整语义，不移动原始列。</p>
+          {dataset.groups.map((group) => (
+            <div key={group.id} className="data-group-order">
+              <b>{group.title}</b>
+              <ol>
+                {group.questionIds.map((id, i) => {
+                  const q = dataset.questions.find((x) => x.id === id);
+                  if (!q) return null;
+                  return (
+                    <li key={id}>
+                      <span>{q.subTitle ?? q.title}</span>
+                      <button type="button" className="link" disabled={i === 0} onClick={() => onMoveGroupMember(group.id, id, -1)} aria-label={`上移 ${q.rawTitle}`}>
+                        上移
+                      </button>
+                      <button
+                        type="button"
+                        className="link"
+                        disabled={i === group.questionIds.length - 1}
+                        onClick={() => onMoveGroupMember(group.id, id, 1)}
+                        aria-label={`下移 ${q.rawTitle}`}
+                      >
+                        下移
+                      </button>
+                    </li>
+                  );
+                })}
+              </ol>
+            </div>
+          ))}
+        </section>
+      )}
+
+      <details className="card data-suggestions">
+        <summary>批量导入值标签</summary>
+        <p className="hint">每行一个映射，使用制表符或逗号分隔：`列名 原值 标签`。只应用到能匹配的列。</p>
+        <textarea
+          className="data-bulk-labels"
+          value={bulkLabels}
+          onChange={(e) => setBulkLabels(e.target.value)}
+          placeholder={'Q1	1	男\nQ1	2	女'}
+          aria-label="批量值标签"
+        />
+        <div className="data-actions">
+          <button
+            type="button"
+            className="btn primary"
+            onClick={() => {
+              const rows = parseLabelRows(bulkLabels);
+              const byTitle = new Map(dataset.questions.map((q) => [q.rawTitle, q.id]));
+              const updates: Record<string, { value: string; label: string }[]> = {};
+              for (const row of rows) {
+                const id = byTitle.get(row.column);
+                if (!id) continue;
+                const list = updates[id] ?? [];
+                const existing = list.findIndex((x) => x.value === row.value);
+                if (existing >= 0) list[existing] = { value: row.value, label: row.label };
+                else list.push({ value: row.value, label: row.label });
+                updates[id] = list;
+              }
+              if (Object.keys(updates).length === 0) {
+                setNotice('没有匹配到列；请检查第一列是否与原始列名一致。');
+                return;
+              }
+              onApplyBulkLabels(updates);
+              setBulkLabels('');
+              setNotice(`已更新 ${Object.keys(updates).length} 列的值标签。`);
+            }}
+          >
+            应用值标签
+          </button>
+        </div>
+      </details>
+
       <section className="card data-table-card">
         <div className="table-scroll">
           <table className="dist data-table">
@@ -245,10 +362,25 @@ export function DataPage({ dataset, rows, onChangeType, onToggle, onToggleRevers
                           </option>
                         ))}
                       </select>
+                      {q.inferredType && q.inferredType !== q.type && (
+                        <span className="data-inferred">自动：{TYPE_LABELS[q.inferredType]}</span>
+                      )}
                       {suggestion && suggestion.kind === 'type' && suggestion.to !== q.type && (
                         <button type="button" className="link data-inline-action" onClick={() => onChangeType(q.id, suggestion.to)}>
                           建议改为{TYPE_LABELS[suggestion.to]}
                         </button>
+                      )}
+                      {q.type === 'multi' && (
+                        <label className="data-inline-action">
+                          多选分隔
+                          <input
+                            className="data-multi-input"
+                            aria-label={`${q.rawTitle} 的多选分隔符`}
+                            value={q.multiSeparator ?? ''}
+                            placeholder="自动 ; | ┋"
+                            onChange={(e) => onChangeMultiSeparator(q.id, e.target.value)}
+                          />
+                        </label>
                       )}
                     </td>
                     <td>

@@ -17,7 +17,11 @@ export function includedItems(dataset: Dataset): CardItem[] {
     } else if (!seen.has(q.groupId)) {
       seen.add(q.groupId);
       const group = groups.get(q.groupId);
-      if (group) items.push({ kind: 'group', group, questions: included.filter((x) => x.groupId === q.groupId) });
+      if (group) {
+        const order = new Map(group.questionIds.map((id, i) => [id, i]));
+        const members = included.filter((x) => x.groupId === q.groupId).sort((a, b) => (order.get(a.id) ?? Number.MAX_SAFE_INTEGER) - (order.get(b.id) ?? Number.MAX_SAFE_INTEGER));
+        items.push({ kind: 'group', group, questions: members });
+      }
       else items.push({ kind: 'question', question: q });
     }
   }
@@ -68,6 +72,20 @@ export function renameGroup(dataset: Dataset, groupId: string, title: string): D
   return {
     ...dataset,
     groups: dataset.groups.map((g) => (g.id === groupId ? { ...g, title: next } : g)),
+  };
+}
+
+export function moveGroupMember(dataset: Dataset, groupId: string, questionId: string, delta: -1 | 1): Dataset {
+  const group = dataset.groups.find((g) => g.id === groupId);
+  if (!group) return dataset;
+  const index = group.questionIds.indexOf(questionId);
+  const target = index + delta;
+  if (index < 0 || target < 0 || target >= group.questionIds.length) return dataset;
+  const questionIds = [...group.questionIds];
+  [questionIds[index], questionIds[target]] = [questionIds[target], questionIds[index]];
+  return {
+    ...dataset,
+    groups: dataset.groups.map((g) => (g.id === groupId ? { ...g, questionIds } : g)),
   };
 }
 

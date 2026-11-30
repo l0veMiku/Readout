@@ -378,7 +378,7 @@ export function compareQuestions(group: Question, compare: Question, rows: Recor
   const grid = new Map<string, number[]>();
   for (const r of picked) {
     const gi = groups.findIndex((g) => groupKey(g) === (r[group.id] ?? '').trim());
-    const options = compare.type === 'multi' ? splitMulti(r[compare.id] ?? '') : [(r[compare.id] ?? '').trim()];
+    const options = compare.type === 'multi' ? splitMulti(r[compare.id] ?? '', compare.multiSeparator) : [(r[compare.id] ?? '').trim()];
     for (const opt of options) {
       const line = grid.get(opt) ?? groups.map(() => 0);
       line[gi]++;

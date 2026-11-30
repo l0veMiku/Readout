@@ -173,7 +173,7 @@ function ruleHits(rule: CleaningRule, row: Record<string, string>, ri: number, c
       const raw = (row[ctx.question.id] ?? '').trim();
       // UI 显示用户标签，规则里存的也是显示文本；比较前还原成原始值。
       const option = ctx.question.valueLabels?.find((x) => x.label === rule.option)?.value ?? rule.option;
-      return ctx.question.type === 'multi' ? splitMulti(raw).includes(option) : raw === option;
+      return ctx.question.type === 'multi' ? splitMulti(raw, ctx.question.multiSeparator).includes(option) : raw === option;
     }
     case 'completion': {
       if (ctx.included.length === 0) return false;

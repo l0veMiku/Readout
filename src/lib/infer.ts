@@ -17,6 +17,14 @@ const OPEN_INTENT = /建议|意见|改进|原因|为何|为什么|期望|期待|
 const NOMINAL_HINT = /性别|年级|学历|城市|地区|专业|职业|部门|渠道|类型|是否|有没有|哪一|哪个|哪款|哪种|品牌|平台|来源|身份|婚姻|户口|民族|\b(?:grade|year|class|gender|sex|city|region|major|job|department|channel|type|brand|platform|source|level)\b/i;
 
 const MULTI_SEP = /[;；|┋]/;
+
+// 自定义分隔符按字面匹配，不把用户的 `|` 当成正则元字符。
+function multiSeparatorRegex(separator?: string) {
+  const trimmed = separator?.trim();
+  if (!trimmed) return MULTI_SEP;
+  return new RegExp(trimmed.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+}
+
 const OTHER_NOTE = /^(.*?)\s*[〖\[［]([^〖〗\[\]［］]*)[〗\]］]\s*$/;
 
 const SPLIT_STEM = /^(第\s*\d+\s*题)\s*[(（](.+)[)）]\s*$/;
@@ -65,10 +73,10 @@ const LIKERT_ORDER: Record<string, number> = {
   愿意: 6, 比较愿意: 6, 有点愿意: 5, 非常愿意: 7,
 };
 
-export function splitMultiDetailed(value: string): { name: string; note?: string }[] {
+export function splitMultiDetailed(value: string, separator?: string): { name: string; note?: string }[] {
   const seen = new Set<string>();
   const out: { name: string; note?: string }[] = [];
-  for (const raw of value.split(MULTI_SEP).map((s) => s.trim())) {
+  for (const raw of value.split(multiSeparatorRegex(separator)).map((s) => s.trim())) {
     if (raw === '') continue;
     const m = OTHER_NOTE.exec(raw);
     const name = (m ? m[1] : raw).trim() || raw;
@@ -80,8 +88,8 @@ export function splitMultiDetailed(value: string): { name: string; note?: string
   return out;
 }
 
-export function splitMulti(value: string) {
-  return splitMultiDetailed(value).map((x) => x.name);
+export function splitMulti(value: string, separator?: string) {
+  return splitMultiDetailed(value, separator).map((x) => x.name);
 }
 
 function toNumber(v: string) {
@@ -234,6 +242,7 @@ export function inferQuestions(headers: string[], rows: Record<string, string>[]
     };
   });
   promoteNumericBattery(questions, rows);
+  for (const q of questions) q.inferredType = q.type;
   return { questions, groups };
 }
 

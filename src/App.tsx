@@ -26,7 +26,7 @@ import type { CleaningSummary } from './lib/cleaning.ts';
 import { scoreStates, setScore, withScores } from './lib/scores.ts';
 import type { ScoreState } from './lib/scores.ts';
 import { bootstrapPool } from './lib/bootstrapPool.ts';
-import { includedItems, mergeQuestions, renameGroup, splitGroup, toggleIncluded, toggleReversed } from './lib/groups.ts';
+import { includedItems, mergeQuestions, moveGroupMember, renameGroup, splitGroup, toggleIncluded, toggleReversed } from './lib/groups.ts';
 import { summarizeOpenQuestion } from './lib/ai.ts';
 import { loadKey, loadRetain, saveRetain } from './lib/storage.ts';
 import { clearSnapshot, loadSnapshot, saveSnapshot } from './lib/snapshot.ts';
@@ -213,6 +213,18 @@ export default function App() {
     setTitle(name.replace(/\.[^.]+$/, ''));
     go('workspace');
   };
+
+  const replaceDataset = (next: Dataset) => setDataset(next);
+
+  const applyBulkLabels = (updates: Record<string, { value: string; label: string }[]>) =>
+    setDataset((d) =>
+      d
+        ? {
+            ...d,
+            questions: d.questions.map((q) => (updates[q.id] ? { ...q, valueLabels: updates[q.id] } : q)),
+          }
+        : d,
+    );
 
   const applyMissing = (candidates: MissingCandidate[]) => {
     setDataset((d) => {
@@ -455,6 +467,16 @@ export default function App() {
   const cleaning = useMemo<CleaningSummary | null>(() => (dataset ? cleaningSummary(dataset) : null), [dataset]);
   const applyCleaning = (next: Cleaning | undefined) => setDataset((d) => (d ? { ...d, cleaning: next } : d));
 
+  const changeMultiSeparator = (id: string, separator: string) =>
+    setDataset((d) =>
+      d
+        ? {
+            ...d,
+            questions: d.questions.map((q) => (q.id === id ? { ...q, multiSeparator: separator || undefined } : q)),
+          }
+        : d,
+    );
+
   const changeLabels = (id: string, labels: { value: string; label: string }[]) =>
     setDataset((d) =>
       d
@@ -511,6 +533,7 @@ export default function App() {
 
   const mergeIntoGroup = (ids: string[], groupTitle: string) => setDataset((d) => (d ? mergeQuestions(d, ids, groupTitle) : d));
   const renameIntoGroup = (groupId: string, groupTitle: string) => setDataset((d) => (d ? renameGroup(d, groupId, groupTitle) : d));
+  const moveGroupItem = (groupId: string, questionId: string, delta: -1 | 1) => setDataset((d) => (d ? moveGroupMember(d, groupId, questionId, delta) : d));
   const split = (groupId: string) => setDataset((d) => (d ? splitGroup(d, groupId) : d));
   const reverse = (id: string) => setDataset((d) => (d ? toggleReversed(d, id) : d));
   const score = (groupId: string, missing: ScoreMissing | null) => setDataset((d) => (d ? setScore(d, groupId, missing) : d));
@@ -644,7 +667,11 @@ export default function App() {
             onApplyMissing={applyMissing}
             onChangeMissing={changeMissing}
             onChangeLabels={changeLabels}
+            onChangeMultiSeparator={changeMultiSeparator}
+            onReplaceDataset={replaceDataset}
+            onApplyBulkLabels={applyBulkLabels}
             onRenameGroup={renameIntoGroup}
+            onMoveGroupMember={moveGroupItem}
           />
         ) : showWorkspace && analysis ? (
           <Workspace

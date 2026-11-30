@@ -4006,3 +4006,71 @@ button {
   font-family: var(--sans);
   font-size: 11px;
 }
+
+.data-multi-input {
+  width: 76px;
+  margin-left: 5px;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  background: #fff;
+  padding: 3px 5px;
+  font-family: var(--mono);
+  font-size: 11px;
+}
+
+.data-inferred {
+  display: block;
+  margin-top: 4px;
+  color: var(--ink-3);
+  font-family: var(--sans);
+  font-size: 10.5px;
+}
+
+.data-group-order {
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+  font-family: var(--sans);
+  font-size: 12px;
+}
+
+.data-group-order b {
+  font-size: 12px;
+}
+
+.data-group-order ol {
+  margin: 6px 0 0;
+  padding-left: 22px;
+  display: grid;
+  gap: 4px;
+}
+
+.data-group-order li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.data-group-order li span {
+  min-width: 0;
+  flex: 1;
+}
+
+.data-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.data-bulk-labels {
+  width: 100%;
+  min-height: 110px;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  background: #fff;
+  padding: 8px;
+  font-family: var(--mono);
+  font-size: 11px;
+  line-height: 1.6;
+  resize: vertical;
+}

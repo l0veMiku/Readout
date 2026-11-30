@@ -194,7 +194,7 @@ export function computeStat(q: Question, rows: Record<string, string>[], opts: {
     const counts = new Map<string, { count: number; notes: Set<string> }>();
     const perPerson: number[] = [];
     for (const v of valid) {
-      const picks = splitMultiDetailed(v);
+      const picks = splitMultiDetailed(v, q.multiSeparator);
       perPerson.push(picks.length);
       for (const p of picks) {
         const entry = counts.get(p.name) ?? { count: 0, notes: new Set<string>() };
