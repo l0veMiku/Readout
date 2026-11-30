@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import type { Question, QuestionType } from '../types.ts';
 import { applyMissingCandidate, detectBatteryMissing, inferQuestions, inferType, likertRanks, splitMultiDetailed } from './infer.ts';
-import { applyMissingCandidates, buildDataset, decodeText, parseGrid, parseWorkbook } from './parse.ts';
+import { applyMissingCandidates, buildDataset, decodeText, parseFile, parseGrid, parseWorkbook } from './parse.ts';
 import { buildFindings, computeStat, numericSamples, sampleNote, withBootstrap } from './stats.ts';
 import { bootstrapIntervals } from './intervals.ts';
 import { includedItems, mergeQuestions, moveGroupMember, renameGroup, splitGroup, toggleIncluded } from './groups.ts';
@@ -269,6 +269,22 @@ test('a stray bad byte does not drag a UTF-8 file into GBK', () => {
   assert.equal(r.encoding, 'UTF-8');
   assert.ok(r.text.includes('非常满意'));
   assert.equal((r.text.match(/\uFFFD/g) ?? []).length, 1);
+});
+
+test('oversized CSV is rejected before building the full grid', async () => {
+  const lines = ['Q1'];
+  for (let i = 0; i < 21000; i++) lines.push(String(i));
+  const file = new File([lines.join('\n')], 'big.csv', { type: 'text/csv' });
+  await assert.rejects(() => parseFile(file), /文件超过 20000 行数据上限/);
+});
+
+test('oversized Excel sheets are capped before materialization', async () => {
+  const XLSX = await import('@e965/xlsx');
+  const rows = [['Q1'], ...Array.from({ length: 20010 }, (_, i) => [String(i)])];
+  const book = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet(rows), '数据');
+  const buf = XLSX.write(book, { type: 'array', bookType: 'xlsx' });
+  await assert.rejects(() => parseWorkbook(buf), /超过 20000 行数据上限/);
 });
 
 test('xlsx workbooks read the data sheet, not a leading instructions sheet', async () => {

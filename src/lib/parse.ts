@@ -7,6 +7,9 @@ import { annotateSchema, normalizeStructure } from './schemaInference.ts';
 export class ParseError extends Error {}
 
 const MAX_ROWS = 20000;
+// 允许表头上方最多 5 行标题/说明；再多就应该先清理文件。
+const MAX_CSV_RECORDS = MAX_ROWS + 6;
+const MAX_SHEET_ROWS = MAX_ROWS + 7;
 
 export const SUPPORTED_EXTENSIONS = ['csv', 'xlsx', 'xls'];
 
@@ -121,13 +124,57 @@ export function parseCsv(text: string): string[][] {
   return result.data;
 }
 
+// CSV 预检：只数记录，不建二维数组。引号内的换行不算新记录；
+// 数到超过上限就立刻停下，避免大文件先把完整网格解析出来。
+function csvExceedsRowLimit(text: string): boolean {
+  let records = 0;
+  let content = false;
+  let quoted = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text.charCodeAt(i);
+    if (quoted) {
+      if (ch === 34) {
+        if (text.charCodeAt(i + 1) === 34) i++;
+        else quoted = false;
+      }
+      continue;
+    }
+    if (ch === 34) {
+      quoted = true;
+      content = true;
+      continue;
+    }
+    if (ch === 10 || ch === 13) {
+      if (ch === 13 && text.charCodeAt(i + 1) === 10) i++;
+      if (content) {
+        records++;
+        if (records > MAX_CSV_RECORDS) return true;
+        content = false;
+      }
+      continue;
+    }
+    if (ch !== 32 && ch !== 9) content = true;
+  }
+  if (content) records++;
+  return records > MAX_CSV_RECORDS;
+}
+
 export async function parseWorkbook(buf: ArrayBuffer): Promise<{ grid: string[][]; sheet: string }> {
   const XLSX = await import('@e965/xlsx');
   let workbook;
   try {
-    workbook = XLSX.read(buf, { type: 'array' });
+    // 先限制读取行数，避免一个超大工作表先被完整展开成二维字符串数组。
+    workbook = XLSX.read(buf, { type: 'array', sheetRows: MAX_SHEET_ROWS });
   } catch {
     throw new ParseError('这个 Excel 文件无法读取，文件可能已损坏，或不是标准的 .xlsx / .xls 格式。');
+  }
+  for (const name of workbook.SheetNames) {
+    const ref = workbook.Sheets[name]?.['!ref'];
+    if (!ref) continue;
+    const range = XLSX.utils.decode_range(ref);
+    if (range.e.r - range.s.r + 1 >= MAX_SHEET_ROWS) {
+      throw new ParseError(`工作表「${name}」超过 ${MAX_ROWS} 行数据上限。请拆分文件后再试。`);
+    }
   }
   let best = { grid: [] as string[][], sheet: '', cells: 0 };
   for (const name of workbook.SheetNames) {
@@ -155,6 +202,7 @@ export async function parseFile(file: File): Promise<Dataset> {
   if (buf.byteLength === 0) throw new ParseError('文件是空的，请重新从问卷平台导出。');
   if (ext === 'csv') {
     const { text, encoding } = decodeText(buf);
+    if (csvExceedsRowLimit(text)) throw new ParseError(`文件超过 ${MAX_ROWS} 行数据上限。请拆分文件后再试。`);
     return buildDataset(parseCsv(text).map((r) => r.map((c) => c.trim())), file.name, encoding);
   }
   const { grid, sheet } = await parseWorkbook(buf);
