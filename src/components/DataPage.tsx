@@ -114,10 +114,17 @@ export function DataPage({ dataset, rows, onChangeType, onToggle, onToggleRevers
     <main className="data-page">
       <header className="data-head">
         <div>
+          <p className="data-kicker">Data dictionary · 变量语义</p>
           <h1>数据语义</h1>
           <p className="work-meta">
             {dataset.fileName} · {dataset.rows.length} 行 × {dataset.questions.length} 列 · 改动只影响分析，不改原始文件
           </p>
+          <div className="data-kpis">
+            <span><b>{dataset.questions.length}</b> 列</span>
+            <span><b>{dataset.questions.filter(isPending).length}</b> 待确认</span>
+            <span><b>{dataset.questions.filter(isChanged).length}</b> 已调整</span>
+            <span><b>{dataset.groups.length}</b> 题组</span>
+          </div>
         </div>
         <div className="data-head-actions">
           <button
@@ -172,7 +179,7 @@ export function DataPage({ dataset, rows, onChangeType, onToggle, onToggleRevers
             const first = candidate.questionIds[0];
             const last = candidate.questionIds[candidate.questionIds.length - 1];
             return (
-              <label key={candidate.id} className="structure-suggestion">
+              <label key={candidate.id} className="structure-suggestion data-candidate">
                 <input
                   type="checkbox"
                   checked={selected.has(candidate.id)}
@@ -385,6 +392,15 @@ export function DataPage({ dataset, rows, onChangeType, onToggle, onToggleRevers
                 const suggestion = typeSuggestions.get(q.id);
                 const missing = missingByQuestion.get(q.id);
                 const group = groupTitle(q.groupId);
+                const status = missing
+                  ? { kind: 'pending', label: '待确认缺失码' }
+                  : suggestion
+                    ? { kind: 'pending', label: '有题型建议' }
+                    : q.schema?.source === 'user'
+                      ? { kind: 'changed', label: '已改题型' }
+                      : q.missingCodes?.length || q.valueLabels?.length || q.reversed
+                        ? { kind: 'changed', label: '已定义' }
+                        : { kind: 'auto', label: '自动' };
                 return (
                   <tr key={q.id} className={!q.included ? 'is-excluded' : ''}>
                     <td>
@@ -493,7 +509,7 @@ export function DataPage({ dataset, rows, onChangeType, onToggle, onToggleRevers
                       )}
                     </td>
                     <td>
-                      {suggestion ? '有题型建议' : missing ? '待确认缺失码' : '已定义'}
+                      <span className={`data-status data-status-${status.kind}`}>{status.label}</span>
                     </td>
                   </tr>
                 );

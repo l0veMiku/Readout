@@ -592,7 +592,7 @@ export default function App() {
   return (
     <>
       {showData || showWorkspace || showCompare || showCorrelation || showDiagnostics || showReport ? (
-        <header className={`topbar${showReport ? ' report-topbar' : ''}`}>
+        <header className={`topbar${showReport ? ' report-topbar' : ''}${showData ? ' data-topbar' : ''}`}>
           {showReport ? (
             <div className="report-masthead">
               <button type="button" className="link report-back" onClick={() => go('workspace')}>
