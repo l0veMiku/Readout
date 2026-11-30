@@ -5468,3 +5468,161 @@ button {
     border-bottom-color: var(--accent);
   }
 }
+
+/* 界面元信息改成可读的标签/注释，而不是整页灰色小字。 */
+.side-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink-2);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0;
+  line-height: 1.4;
+}
+
+.side-count {
+  display: inline-flex;
+  min-width: 20px;
+  justify-content: center;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink-2);
+  font-family: var(--sans);
+  font-size: 11px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.side-list button {
+  grid-template-columns: 8px minmax(0, 1fr);
+}
+
+.side-sub button {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.side-type {
+  display: none;
+}
+
+.work-meta {
+  color: var(--ink-2);
+  font-size: 12.5px;
+}
+
+.card-meta {
+  color: var(--ink-2);
+  font-size: 12.5px;
+}
+
+.stat-card span {
+  color: var(--ink-2);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+
+.stat-card small {
+  color: var(--ink-2);
+  font-size: 12px;
+}
+
+p.hint {
+  border-left: 2px solid var(--line);
+  padding-left: 10px;
+  color: var(--ink-2);
+  font-size: 12.5px;
+}
+
+.chart-note,
+.sample-note {
+  color: var(--ink-2);
+  font-size: 12px;
+}
+
+.report-tip {
+  color: var(--ink-2);
+  font-size: 12px;
+}
+
+.schema-strip {
+  color: var(--ink-2);
+  font-size: 12.5px;
+}
+
+.data-page-note {
+  color: var(--ink-2);
+  font-size: 12.5px;
+  background: var(--surface);
+  padding: 8px 12px;
+  border-radius: 4px;
+}
+
+.data-page .hint {
+  color: var(--ink-2);
+  font-size: 12px;
+}
+
+.data-page .data-kpis span {
+  color: var(--ink-2);
+}
+
+.data-page .data-semantic-summary span {
+  color: var(--ink-2);
+  font-size: 12px;
+}
+
+.data-page .data-inferred {
+  color: var(--ink-2);
+  font-size: 12px;
+}
+
+.issue-list li p {
+  color: var(--ink-2);
+  font-size: 12.5px;
+}
+
+/* 其余界面元信息也提高对比度，避免成片灰色小字。 */
+.brand-sub {
+  color: var(--ink-2);
+  font-size: 12px;
+  letter-spacing: 0;
+  font-weight: 500;
+}
+
+.chips span {
+  color: var(--ink-2);
+}
+
+.issue-level {
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 2px 7px;
+}
+
+.data-page .data-kicker {
+  color: var(--ink-2);
+  font-size: 11px;
+}
+
+.data-page .data-semantic-summary {
+  color: var(--ink-2);
+  font-size: 11.5px;
+}
+
+.data-page .data-semantic-summary b {
+  color: var(--ink);
+  font-size: 11.5px;
+}
+
+.data-page .data-inferred,
+.data-page .data-open-column {
+  color: var(--ink-2);
+  font-size: 11.5px;
+}
+
+.data-page .data-status {
+  font-size: 11px;
+}

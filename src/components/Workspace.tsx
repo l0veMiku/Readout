@@ -173,7 +173,7 @@ export function Workspace({ dataset, stats, findings, title, onTitle, onChangeTy
   return (
     <div className="workspace">
       <aside className={`sidebar${navOpen ? ' open' : ''}`}>
-        <p className="side-label">题目目录</p>
+        <p className="side-label">题目目录<span className="side-count">{items.length}</span></p>
         <ol className="side-list">
           {items.map((item, i) =>
             item.kind === 'group' ? (

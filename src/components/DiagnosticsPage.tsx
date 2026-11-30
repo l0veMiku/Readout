@@ -137,7 +137,7 @@ export function DiagnosticsPage({ dataset, items, rows, diagnostics, corr, pro, 
     <div className="compare-wrap diagnostics-main">
       <div className="diagnostics-layout">
         <aside className="diagnostics-nav" aria-label="诊断目录">
-          <p className="side-label">诊断目录</p>
+          <p className="side-label">诊断目录<span className="side-count">{navItems.length}</span></p>
           <button type="button" className="diagnostics-back" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>
             ↑ 回到顶部
           </button>
