@@ -1,4 +1,4 @@
-import type { Question, QuestionGroup, QuestionType } from '../types.ts';
+import type { MissingCandidate, Question, QuestionGroup, QuestionType } from '../types.ts';
 import { cleanTitle, isAnswer } from './text.ts';
 
 const META = /^(?:序号|编号|问卷编号|答卷编号|id|no|num|index|uuid|guid|开始(?:答题|答卷|填写)?(?:时间|日期)|结束(?:答题|答卷|填写)?(?:时间|日期)|完成(?:时间|日期)|提交(?:答卷)?(?:时间|日期)|(?:答题|答卷|填写|作答)(?:时间|日期|时长)|提交时间戳|时间戳|所用时间|用时|耗时|来源|来源渠道|来源详情|来自ip|ip地址|ip|ua|user.?agent|referrer|浏览器|操作系统|设备|设备类型|终端|地理位置.*|姓名|名字|学号|工号|手机(?:号|号码)?|电话|邮箱|e-?mail|微信|openid|用户名|用户id|uid|语言|清洗数据结果|清洗数据.*|智能清洗.*|无效概率|自定义字段)$/i;
@@ -237,16 +237,10 @@ export function inferQuestions(headers: string[], rows: Record<string, string>[]
   return { questions, groups };
 }
 
-// 公开问卷导出常把未作答写成 0 或 -1。单列 1–5 的「0/1/2/3/4/5」无法区分
-// 「0 是有效档位」和「0 是缺失码」，所以只在连续 3 列以上、同一分值范围、
-// 且 0/-1 很少出现时，才把 0/-1 当缺失。这样 OpenPsych 的 Q1–Q32 能恢复成量表，
-// 又不会把常见的 0–5 量表整列清空。
-export interface BatteryMissingResult {
-  rows: Record<string, string>[];
-  columns: string[];
-}
-
-function batteryColumn(values: string[]): { max: number; outliers: number } | null {
+// 公开问卷导出常把未作答写成 0 或 -1。这里只检测候选，不直接改 rows：
+// 同一个连续题块里 1..K 完整、0/-1 很少出现时，提示用户确认。
+// 是否真的是未答码必须由用户决定，因为 0 也可能是有意义的量表端点。
+function batteryColumn(values: string[]): { max: number; outliers: number; codes: string[] } | null {
   if (values.length === 0) return null;
   const nums: number[] = [];
   for (const raw of values) {
@@ -258,24 +252,42 @@ function batteryColumn(values: string[]): { max: number; outliers: number } | nu
   if (![4, 5, 7].includes(max)) return null;
   if (nums.some((n) => n < -1 || n > max)) return null;
   for (let n = 1; n <= max; n++) if (!nums.includes(n)) return null;
+  const codes = ['-1', '0'].filter((code) => nums.includes(Number(code)));
   const outliers = nums.filter((n) => n === 0 || n === -1).length;
   if (outliers / nums.length > 0.02) return null;
-  return { max, outliers };
+  return { max, outliers, codes };
 }
 
-export function stripBatteryMissing(headers: string[], rows: Record<string, string>[]): BatteryMissingResult {
+export function detectBatteryMissing(headers: string[], rows: Record<string, string>[]): MissingCandidate[] {
   const candidates = headers.map((header) => {
     const info = batteryColumn(rows.map((r) => r[header] ?? '').filter(isAnswer));
     return info ? { header, ...info } : null;
   });
-  const stripped = new Set<string>();
-  let run: { header: string; max: number; outliers: number }[] = [];
+  const out: MissingCandidate[] = [];
+  let run: { header: string; max: number; outliers: number; codes: string[] }[] = [];
   const flush = () => {
-    if (run.length >= 3) for (const item of run) if (item.outliers > 0) stripped.add(item.header);
+    if (run.length >= 3) {
+      const codes = [...new Set(run.flatMap((x) => x.codes))].sort();
+      if (codes.length > 0) {
+        const ids = run.map((x) => x.header);
+        const first = ids[0];
+        const last = ids[ids.length - 1];
+        const totalOutliers = run.reduce((s, x) => s + x.outliers, 0);
+        out.push({
+          id: `missing:${first}:${ids.length}`,
+          questionIds: ids,
+          codes,
+          evidence: [
+            `连续 ${run.length} 列 ${first}–${last}`,
+            `分值范围 1–${run[0].max}`,
+            `${codes.join('/')} 共 ${totalOutliers} 个（${(100 * totalOutliers / (rows.length * run.length)).toFixed(2)}%）`,
+          ],
+        });
+      }
+    }
     run = [];
   };
-  for (let i = 0; i < headers.length; i++) {
-    const c = candidates[i];
+  for (const c of candidates) {
     if (!c) {
       flush();
       continue;
@@ -284,22 +296,27 @@ export function stripBatteryMissing(headers: string[], rows: Record<string, stri
     run.push(c);
   }
   flush();
-  if (stripped.size === 0) return { rows, columns: [] };
-  return {
-    rows: rows.map((row) => {
-      let changed = false;
-      const next = { ...row };
-      for (const header of stripped) {
-        const value = (next[header] ?? '').trim();
-        if (value === '0' || value === '-1') {
-          next[header] = '';
-          changed = true;
-        }
+  return out;
+}
+
+function blankMissing(rows: Record<string, string>[], questionIds: string[], codes: string[]): Record<string, string>[] {
+  const codeSet = new Set(codes);
+  const idSet = new Set(questionIds);
+  return rows.map((row) => {
+    let changed = false;
+    const next = { ...row };
+    for (const id of idSet) {
+      if (codeSet.has((next[id] ?? '').trim())) {
+        next[id] = '';
+        changed = true;
       }
-      return changed ? next : row;
-    }),
-    columns: [...stripped],
-  };
+    }
+    return changed ? next : row;
+  });
+}
+
+export function applyMissingCandidate(rows: Record<string, string>[], candidate: MissingCandidate): Record<string, string>[] {
+  return blankMissing(rows, candidate.questionIds, candidate.codes);
 }
 
 // 数字编码的 1–5 量表：单独一列时与「按选项序号导出」的选择题无法区分，

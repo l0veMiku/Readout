@@ -31,6 +31,14 @@ export interface DatasetFormat {
   notes: string[];
 }
 
+// 导入时检测到的疑似未答码。只作为候选，确认前不修改 rows。
+export interface MissingCandidate {
+  id: string;
+  questionIds: string[];
+  codes: string[];
+  evidence: string[];
+}
+
 export interface Question {
   id: string;
   title: string;
@@ -89,6 +97,8 @@ export interface Dataset {
   questions: Question[];
   groups: QuestionGroup[];
   format?: DatasetFormat;
+  // 检测到但尚未确认的 0/-1 候选；确认后由 applyMissingCandidates 清除。
+  missingCandidates?: MissingCandidate[];
   // Qualtrics：排除 Finished=0 的未完成答卷。
   excludeUnfinished?: boolean;
   // 没有清洗设置时不存在，所有问卷都计入分析。

@@ -13,7 +13,7 @@ import { Modal } from './components/Modal.tsx';
 import { CleaningPanel } from './components/CleaningPanel.tsx';
 import { AISettings, currentConfig } from './components/AISettings.tsx';
 import { ErrorBoundary } from './components/ErrorBoundary.tsx';
-import { decodeText, parseFile } from './lib/parse.ts';
+import { applyMissingCandidates, decodeText, parseFile } from './lib/parse.ts';
 import { applyQuestionMap, parseQualtricsQuestions, splitSurveyFiles } from './lib/qualtricsMap.ts';
 import { buildFindings, computeStat, numericSamples, validRowCount, withBootstrap } from './lib/stats.ts';
 import type { Stat } from './lib/stats.ts';
@@ -43,6 +43,7 @@ import { reliabilityExtras } from './lib/reliabilityExtras.ts';
 import type { ReliabilityExtras } from './lib/reliabilityExtras.ts';
 import { ProModePanel } from './components/ProModePanel.tsx';
 import { SchemaReview } from './components/SchemaReview.tsx';
+import { MissingReview } from './components/MissingReview.tsx';
 import { DiagnosticsPage } from './components/DiagnosticsPage.tsx';
 import { buildDiagnostics } from './lib/diagnostics.ts';
 import { rememberGroupTitle, suggestSchema } from './lib/schemaReview.ts';
@@ -83,6 +84,7 @@ export default function App() {
   const [snapshot, setSnapshot] = useState<WorkspaceSnapshot | null>(null);
   const [schemaReview, setSchemaReview] = useState<SchemaSuggestion[] | null>(null);
   const [schemaReviewOpen, setSchemaReviewOpen] = useState(false);
+  const [missingReview, setMissingReview] = useState<{ dataset: Dataset; name: string } | null>(null);
   const retainRef = useRef(retain);
   retainRef.current = retain;
   const datasetRef = useRef<Dataset | null>(dataset);
@@ -220,6 +222,36 @@ export default function App() {
     go('workspace');
   };
 
+  const beginAdopt = (ds: Dataset, name: string) => {
+    if (ds.missingCandidates?.length) {
+      setMissingReview({ dataset: ds, name });
+      return;
+    }
+    adopt(ds, name);
+  };
+
+  const applyMissingReview = (candidates: import('./types.ts').MissingCandidate[]) => {
+    if (!missingReview) return;
+    const pending = missingReview;
+    const selected = new Set(candidates.map((c) => c.id));
+    const next = applyMissingCandidates(pending.dataset, candidates);
+    const remaining = (pending.dataset.missingCandidates ?? []).filter((c) => !selected.has(c.id));
+    if (remaining.length > 0) {
+      // 用户只确认了一部分候选，继续让用户看剩下的。
+      setMissingReview({ dataset: { ...next, missingCandidates: remaining }, name: pending.name });
+      return;
+    }
+    setMissingReview(null);
+    adopt(next, pending.name);
+  };
+
+  const skipMissingReview = () => {
+    if (!missingReview) return;
+    const pending = missingReview;
+    setMissingReview(null);
+    adopt(pending.dataset, pending.name);
+  };
+
   const clearRetained = () => {
     retainRef.current = false;
     void clearSnapshot();
@@ -325,7 +357,7 @@ export default function App() {
   };
 
   const load = async (file: File) => {
-    adopt(await parseFile(file), file.name);
+    beginAdopt(await parseFile(file), file.name);
   };
 
   const loadMany = async (files: File[]) => {
@@ -333,14 +365,14 @@ export default function App() {
     if (!data) throw new Error('没有找到问卷数据文件。');
     const ds = await parseFile(data);
     if (!mapping) {
-      adopt(ds, data.name);
+      beginAdopt(ds, data.name);
       return;
     }
     const { text } = decodeText(await mapping.arrayBuffer());
     const map = parseQualtricsQuestions(text);
     if (Object.keys(map).length === 0) throw new Error('映射文件里没有 qnames/question 两列。');
     if (ds.format?.id !== 'qualtrics') throw new Error('题干映射只适用于 Qualtrics 导出。');
-    adopt(applyQuestionMap(ds, map), data.name);
+    beginAdopt(applyQuestionMap(ds, map), data.name);
   };
 
   const loadDemo = async () => {
@@ -349,7 +381,7 @@ export default function App() {
     const text = await res.text();
     // 去掉 BOM 后按 UTF-8 重建，保证与用户上传同一解析路径。
     const file = new File([text.replace(/^\ufeff/, '')], DEMO_NAME, { type: 'text/csv' });
-    adopt(await parseFile(file), file.name);
+    beginAdopt(await parseFile(file), file.name);
   };
 
   // 计入分析的问卷。没有清洗设置时就是 dataset.rows 本身；原始行、清洗设置和纳入的题都没变时沿用同一个数组，统计缓存才用得上。
@@ -763,6 +795,17 @@ export default function App() {
           />
         )}
       </ErrorBoundary>
+
+      {missingReview && missingReview.dataset.missingCandidates && (
+        <Modal title="先确认缺失码" wide onClose={skipMissingReview}>
+          <MissingReview
+            key={(missingReview.dataset.missingCandidates ?? []).map((c) => c.id).join('|')}
+            candidates={missingReview.dataset.missingCandidates}
+            onApply={applyMissingReview}
+            onSkip={skipMissingReview}
+          />
+        </Modal>
+      )}
 
       {schemaReviewOpen && schemaReview && schemaReview.length > 0 && (
         <Modal title="结构复核" wide onClose={closeSchemaReview}>

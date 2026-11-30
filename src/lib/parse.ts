@@ -1,6 +1,6 @@
 import Papa from 'papaparse';
 import type { Dataset } from '../types.ts';
-import { inferQuestions, splitStem, stripBatteryMissing } from './infer.ts';
+import { applyMissingCandidate, detectBatteryMissing, inferQuestions, splitStem } from './infer.ts';
 import { detectProfile, formatOf, normalizeMissing } from './exportProfiles.ts';
 import { annotateSchema, normalizeStructure } from './schemaInference.ts';
 
@@ -210,9 +210,8 @@ export function buildDataset(grid: string[][], fileName: string, encoding: strin
       ? structure.rows.map((r) => Object.fromEntries(Object.entries(r).filter(([k]) => !emptyDuplicates.has(k))))
       : structure.rows;
   const merged = mergeOptionColumns(cleanedHeaders, cleanedRows);
-  // 公开数据常把未答写成 0/-1；只在连续量表块里、低比例时按缺失处理。
-  const battery = stripBatteryMissing(merged.headers, merged.rows);
-  const inferred = inferQuestions(merged.headers, battery.rows);
+  const missingCandidates = detectBatteryMissing(merged.headers, merged.rows);
+  const inferred = inferQuestions(merged.headers, merged.rows);
   // 平台系统列即使不在通用 META 列表里，也按元数据忽略。
   if (profile.systemColumns.length > 0) {
     for (const q of inferred.questions) {
@@ -224,7 +223,6 @@ export function buildDataset(grid: string[][], fileName: string, encoding: strin
   }
   const formatNotes = [...structure.notes];
   if (missing.touched > 0) formatNotes.push(`${profile.label} 缺失码按缺失处理（${missing.touched} 行）`);
-  if (battery.columns.length > 0) formatNotes.push(`${battery.columns.length} 列把 0/-1 按未答码处理`);
   if (profile.id === 'qualtrics') {
     const finished = rawRows.filter((r) => (r['Finished'] ?? '').trim() === '0').length;
     if (finished > 0) formatNotes.push(`含 ${finished} 份 Finished=0（未完成）的答卷`);
@@ -238,10 +236,11 @@ export function buildDataset(grid: string[][], fileName: string, encoding: strin
     ...(sheet ? { sheet } : {}),
     skippedRows: headerIdx,
     headers: merged.headers,
-    rows: battery.rows,
-    questions: annotateSchema(inferred.questions, battery.rows, profile),
+    rows: merged.rows,
+    questions: annotateSchema(inferred.questions, merged.rows, profile),
     groups: inferred.groups,
     format: formatOf(profile, formatNotes),
+    ...(missingCandidates.length > 0 ? { missingCandidates } : {}),
   };
 }
 
@@ -277,4 +276,23 @@ function mergeOptionColumns(headers: string[], rows: Record<string, string>[]) {
 
   if (!mergedAny) return { headers, rows };
   return { headers: headers.filter((h) => !removed.has(h)).map((h) => replaced.get(h) ?? h), rows: outRows };
+}
+
+// 用户确认疑似未答码后，只清空当前分析行里的这些码；原始上传文件本身不变。
+export function applyMissingCandidates(dataset: Dataset, candidates: import('../types.ts').MissingCandidate[]): Dataset {
+  const rows = candidates.reduce((next, candidate) => applyMissingCandidate(next, candidate), dataset.rows);
+  const inferred = inferQuestions(dataset.headers, rows);
+  const profile = detectProfile(dataset.headers);
+  const columns = new Set(
+    candidates.flatMap((c) => c.questionIds.filter((id) => dataset.rows.some((row) => c.codes.includes((row[id] ?? '').trim())))),
+  );
+  const notes = [...(dataset.format?.notes ?? []), `${columns.size} 列按确认的未答码处理`];
+  return {
+    ...dataset,
+    rows,
+    questions: annotateSchema(inferred.questions, rows, profile),
+    groups: inferred.groups,
+    format: dataset.format ? { ...dataset.format, notes } : formatOf(profile, notes),
+    missingCandidates: undefined,
+  };
 }
