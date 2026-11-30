@@ -270,10 +270,8 @@ export function DataPage({ dataset, rows, onChangeType, onToggle, onToggleRevers
 
       {dataset.groups.length > 0 && (
         <details className="card data-suggestions data-group-order-card">
-          <summary>题组内顺序 · {dataset.groups.length} 个题组</summary>
-          <p className="hint">
-            下面列出的是题组及其子项，不是新的题目。调整顺序只改变工作台/报告里的展示顺序，不移动原始列，也不改变计分和 α。
-          </p>
+          <summary>题组内顺序</summary>
+          <p className="hint">只调整题组子项的显示顺序，不改原始数据、计分或 α。</p>
           {dataset.groups.map((group) => (
             <div key={group.id} className="data-group-order">
               <div className="data-group-order-head">
@@ -286,7 +284,8 @@ export function DataPage({ dataset, rows, onChangeType, onToggle, onToggleRevers
                   if (!q) return null;
                   return (
                     <li key={id}>
-                      <span>{q.subTitle ?? q.title}</span>
+                      <span className="data-group-order-index">{String(i + 1).padStart(2, '0')}</span>
+                      <span className="data-group-order-name">{q.subTitle ?? q.title}</span>
                       <span className="data-move-controls">
                         <button
                           type="button"

@@ -4470,3 +4470,55 @@ button {
 .data-page .data-group-order-card[open] > summary {
   margin-bottom: 10px;
 }
+
+/* 题组顺序：固定三列，名称可截断，箭头永远在同一列。 */
+.data-page .data-group-order ol {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 0;
+  max-height: 280px;
+  overflow: auto;
+}
+
+.data-page .data-group-order li {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) 54px;
+  align-items: center;
+  gap: 8px;
+  min-height: 30px;
+  padding: 0;
+  border-top: 1px solid var(--line);
+}
+
+.data-page .data-group-order li:first-child {
+  border-top: 0;
+}
+
+.data-page .data-group-order-index {
+  color: var(--ink-3);
+  font-family: var(--mono);
+  font-size: 9px;
+  font-variant-numeric: tabular-nums;
+}
+
+.data-page .data-group-order-name {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--ink-2);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.data-page .data-move-controls {
+  justify-self: end;
+}
+
+.data-page .data-group-order-head {
+  padding-bottom: 4px;
+}
+
+.data-page .data-group-order-card > .hint {
+  margin: 0 0 4px;
+}
