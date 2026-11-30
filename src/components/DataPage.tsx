@@ -13,6 +13,21 @@ interface DataPageProps {
   onSplitGroup: (groupId: string) => void;
   onApplyMissing: (candidates: MissingCandidate[]) => void;
   onChangeMissing: (id: string, codes: string[]) => void;
+  onChangeLabels: (id: string, labels: { value: string; label: string }[]) => void;
+}
+
+function parseLabels(raw: string): { value: string; label: string }[] {
+  return raw
+    .split(/[;；\n]+/)
+    .map((part) => part.trim())
+    .filter(Boolean)
+    .flatMap((part) => {
+      const at = part.indexOf('=');
+      if (at < 1) return [];
+      const value = part.slice(0, at).trim();
+      const label = part.slice(at + 1).trim();
+      return value && label ? [{ value, label }] : [];
+    });
 }
 
 function samples(dataset: Dataset, id: string) {
@@ -28,7 +43,7 @@ function samples(dataset: Dataset, id: string) {
   return out;
 }
 
-export function DataPage({ dataset, rows, onChangeType, onToggle, onToggleReverse, onMergeQuestions, onSplitGroup, onApplyMissing, onChangeMissing }: DataPageProps) {
+export function DataPage({ dataset, rows, onChangeType, onToggle, onToggleReverse, onMergeQuestions, onSplitGroup, onApplyMissing, onChangeMissing, onChangeLabels }: DataPageProps) {
   const suggestions = useMemo(() => suggestSchema(dataset, rows), [dataset, rows]);
   const groups = suggestions.filter((s) => s.kind === 'group');
   const typeSuggestions = new Map(suggestions.filter((s) => s.kind === 'type').map((s) => [s.questionId, s]));
@@ -140,6 +155,7 @@ export function DataPage({ dataset, rows, onChangeType, onToggle, onToggleRevers
                 <th>原始列 / 样例</th>
                 <th>当前语义</th>
                 <th>缺失码</th>
+                <th>值标签 / 顺序</th>
                 <th>题组</th>
                 <th>反向</th>
                 <th>状态</th>
@@ -189,6 +205,15 @@ export function DataPage({ dataset, rows, onChangeType, onToggle, onToggleRevers
                         value={(q.missingCodes ?? []).join(', ')}
                         placeholder={missing ? `候选：${missing.join(' / ')}` : '—'}
                         onChange={(e) => onChangeMissing(q.id, e.target.value.split(/[,，\s]+/).filter(Boolean))}
+                      />
+                    </td>
+                    <td>
+                      <input
+                        className="data-labels-input"
+                        aria-label={`${q.rawTitle} 的值标签`}
+                        value={(q.valueLabels ?? []).map((x) => `${x.value}=${x.label}`).join('; ')}
+                        placeholder="1=男; 2=女"
+                        onChange={(e) => onChangeLabels(q.id, parseLabels(e.target.value))}
                       />
                     </td>
                     <td>

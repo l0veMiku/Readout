@@ -55,6 +55,18 @@ function toRows(entries: { name: string; count: number }[], n: number): OptionRo
   return entries.map((e) => ({ ...e, pct: n === 0 ? 0 : e.count / n, ci: n === 0 ? null : wilsonInterval(e.count, n) }));
 }
 
+export function valueLabel(q: Question, value: string): string {
+  return q.valueLabels?.find((x) => x.value === value)?.label ?? value;
+}
+
+function labeledOptions(q: Question, options: OptionRow[]): OptionRow[] {
+  if (!q.valueLabels?.length) return options;
+  const rank = new Map(q.valueLabels.map((x, i) => [x.value, i]));
+  return [...options]
+    .sort((a, b) => (rank.get(a.name) ?? Number.MAX_SAFE_INTEGER) - (rank.get(b.name) ?? Number.MAX_SAFE_INTEGER))
+    .map((o) => ({ ...o, name: valueLabel(q, o.name) }));
+}
+
 export function sampleNote(n: number) {
   if (n < 10) return '有效回答不足 10 条，区间很宽，仅供参考';
   if (n < 30) return '有效回答不足 30 条，区间较宽';
@@ -177,7 +189,7 @@ export function computeStat(q: Question, rows: Record<string, string>[], opts: {
   const base = { n: valid.length, missing };
 
   // 题型被手动改过时按新口径统计；量表/数值列里混入的非数字回答按文本档位处理。
-  if (q.type === 'single') return { ...base, kind: 'single', options: toRows(countBy(valid), valid.length) };
+  if (q.type === 'single') return { ...base, kind: 'single', options: labeledOptions(q, toRows(countBy(valid), valid.length)) };
   if (q.type === 'multi') {
     const counts = new Map<string, { count: number; notes: Set<string> }>();
     const perPerson: number[] = [];
@@ -200,7 +212,7 @@ export function computeStat(q: Question, rows: Record<string, string>[], opts: {
         ci: wilsonInterval(e.count, valid.length),
         ...(e.notes.size ? { notes: [...e.notes] } : {}),
       }));
-    return { ...base, kind: 'multi', options, avgSelected: mean(perPerson) ?? 0 };
+    return { ...base, kind: 'multi', options: labeledOptions(q, options), avgSelected: mean(perPerson) ?? 0 };
   }
   if (q.type === 'scale') {
     const nums = numericValues(valid);
@@ -213,7 +225,7 @@ export function computeStat(q: Question, rows: Record<string, string>[], opts: {
         const labels = [...new Set(valid)].sort((a, b) => (likertOrder(a) ?? 0) - (likertOrder(b) ?? 0));
         const levels = labels.map((label) => {
           const count = valid.filter((v) => v === label).length;
-          return { name: label, count, pct: count / valid.length, ci: wilsonInterval(count, valid.length) };
+          return { name: valueLabel(q, label), count, pct: count / valid.length, ci: wilsonInterval(count, valid.length) };
         });
         const distinct = [...new Set(xs)].sort((a, b) => a - b);
         const top2 = distinct.length < 2 ? null : xs.filter((x) => x >= distinct[distinct.length - 2]).length;
@@ -231,9 +243,9 @@ export function computeStat(q: Question, rows: Record<string, string>[], opts: {
           shape: opts.shape ? distributionShape(xs) : null,
         };
       }
-      return { ...base, kind: 'scale', levels: byAppearance(valid), numeric, mean: null, median: null, sd: null, top2: null, meanCI: null, top2CI: null };
+      return { ...base, kind: 'scale', levels: labeledOptions(q, byAppearance(valid)), numeric, mean: null, median: null, sd: null, top2: null, meanCI: null, top2CI: null };
     }
-    const levels = toRows(countBy(valid), valid.length).sort((a, b) => Number(a.name) - Number(b.name));
+    const levels = labeledOptions(q, toRows(countBy(valid), valid.length).sort((a, b) => Number(a.name) - Number(b.name)));
     const distinct = [...new Set(nums)].sort((a, b) => a - b);
     const top2 = distinct.length < 2 ? null : nums.filter((x) => x >= distinct[distinct.length - 2]).length;
     return {

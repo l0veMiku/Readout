@@ -3881,8 +3881,14 @@ button {
 
 .data-table td:nth-child(4),
 .data-table td:nth-child(5),
-.data-table td:nth-child(6) {
+.data-table td:nth-child(6),
+.data-table td:nth-child(7),
+.data-table td:nth-child(8) {
   min-width: 100px;
+}
+
+.data-table td:nth-child(5) {
+  min-width: 220px;
 }
 
 .data-table select {
@@ -3952,5 +3958,15 @@ button {
   background: #fff;
   padding: 4px 6px;
   font-family: var(--mono);
+  font-size: 11px;
+}
+
+.data-labels-input {
+  width: min(220px, 100%);
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  background: #fff;
+  padding: 4px 6px;
+  font-family: var(--sans);
   font-size: 11px;
 }

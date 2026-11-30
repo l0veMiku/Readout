@@ -105,6 +105,34 @@ test('scale, numeric and open stats follow the documented definitions', () => {
   assert.equal(empty.missing, 2);
 });
 
+test('value labels change display names and scale order without changing raw counts', () => {
+  const base: Question = { id: 'q', title: '性别', rawTitle: 'q', type: 'single', included: true };
+  const labels = [
+    { value: '1', label: '男' },
+    { value: '2', label: '女' },
+  ];
+  const rows = ['1', '1', '2'].map((q) => ({ q }));
+  const single = computeStat({ ...base, valueLabels: labels }, rows);
+  assert.equal(single.kind, 'single');
+  if (single.kind === 'single') assert.deepEqual(single.options.map((o) => [o.name, o.count]), [['男', 2], ['女', 1]]);
+
+  const multiQ: Question = { id: 'q', title: '工具', rawTitle: 'q', type: 'multi', included: true, valueLabels: [
+    { value: 'A', label: '工具 A' },
+    { value: 'B', label: '工具 B' },
+  ] };
+  const multi = computeStat(multiQ, [{ q: 'A;B' }, { q: 'A' }]);
+  assert.equal(multi.kind, 'multi');
+  if (multi.kind === 'multi') assert.deepEqual(multi.options.map((o) => o.name), ['工具 A', '工具 B']);
+
+  const scaleQ: Question = { id: 'q', title: '满意度', rawTitle: 'q', type: 'scale', included: true, valueLabels: [
+    { value: '5', label: '很高' },
+    { value: '1', label: '很低' },
+  ] };
+  const scale = computeStat(scaleQ, [{ q: '1' }, { q: '5' }]);
+  assert.equal(scale.kind, 'scale');
+  if (scale.kind === 'scale') assert.deepEqual(scale.levels.map((o) => o.name), ['很高', '很低']);
+});
+
 test('findings name the option with the most answers and mix question kinds', () => {
   const ds = demoDataset();
   const findings = buildFindings(ds.rows, ds.questions);

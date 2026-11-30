@@ -455,6 +455,16 @@ export default function App() {
   const cleaning = useMemo<CleaningSummary | null>(() => (dataset ? cleaningSummary(dataset) : null), [dataset]);
   const applyCleaning = (next: Cleaning | undefined) => setDataset((d) => (d ? { ...d, cleaning: next } : d));
 
+  const changeLabels = (id: string, labels: { value: string; label: string }[]) =>
+    setDataset((d) =>
+      d
+        ? {
+            ...d,
+            questions: d.questions.map((q) => (q.id === id ? { ...q, ...(labels.length > 0 ? { valueLabels: labels } : { valueLabels: undefined }) } : q)),
+          }
+        : d,
+    );
+
   const changeMissing = (id: string, codes: string[]) =>
     setDataset((d) =>
       d
@@ -632,6 +642,7 @@ export default function App() {
             onSplitGroup={split}
             onApplyMissing={applyMissing}
             onChangeMissing={changeMissing}
+            onChangeLabels={changeLabels}
           />
         ) : showWorkspace && analysis ? (
           <Workspace

@@ -52,6 +52,8 @@ export interface Question {
   reversed?: boolean;
   // 这一列按缺失处理的原始值；只影响分析投影，不改 rawRows。
   missingCodes?: string[];
+  // 原始值到显示标签的映射；数组顺序就是展示/量表的顺序。
+  valueLabels?: { value: string; label: string }[];
   // 派生题目：由题组的子项算出来，不对应文件里的列。
   derived?: { kind: 'score'; groupId: string };
 }
