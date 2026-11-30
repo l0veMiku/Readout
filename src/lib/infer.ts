@@ -253,7 +253,9 @@ export function inferQuestions(headers: string[], rows: Record<string, string>[]
 export const MISSING_CANDIDATE_POLICY = {
   minColumns: 3,
   maxOutlierShare: 0.02,
-  supportedMaxima: [4, 5, 7],
+  // 4–10 个正向档位都可能是有意义的量表；这里只判断“是否值得提示”，不替用户决定。
+  minScalePoints: 4,
+  maxScalePoints: 10,
 } as const;
 
 function batteryColumn(values: string[]): { max: number; outliers: number; codes: string[] } | null {
@@ -265,7 +267,7 @@ function batteryColumn(values: string[]): { max: number; outliers: number; codes
     nums.push(Number(s));
   }
   const max = Math.max(...nums);
-  if (!MISSING_CANDIDATE_POLICY.supportedMaxima.includes(max as 4 | 5 | 7)) return null;
+  if (max < MISSING_CANDIDATE_POLICY.minScalePoints || max > MISSING_CANDIDATE_POLICY.maxScalePoints) return null;
   if (nums.some((n) => n < -1 || n > max)) return null;
   for (let n = 1; n <= max; n++) if (!nums.includes(n)) return null;
   const codes = ['-1', '0'].filter((code) => nums.includes(Number(code)));

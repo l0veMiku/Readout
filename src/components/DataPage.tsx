@@ -51,7 +51,8 @@ function samples(dataset: Dataset, id: string) {
 }
 
 export function DataPage({ dataset, rows, onChangeType, onToggle, onToggleReverse, onMergeQuestions, onSplitGroup, onApplyMissing, onChangeMissing, onChangeLabels, onRenameGroup, onChangeMultiSeparator, onMoveGroupMember, onReplaceDataset, onApplyBulkLabels }: DataPageProps) {
-  const suggestions = useMemo(() => suggestSchema(dataset, rows), [dataset, rows]);
+  const schemaKey = dataset.questions.map((q) => `${q.id}\t${q.rawTitle}\t${q.type}\t${q.groupId ?? ''}\t${q.included}\t${(q.missingCodes ?? []).join(',')}`).join('\n');
+  const suggestions = useMemo(() => suggestSchema(dataset, rows), [schemaKey, rows]);
   const groups = suggestions.filter((s) => s.kind === 'group');
   const typeSuggestions = new Map(suggestions.filter((s) => s.kind === 'type').map((s) => [s.questionId, s]));
   const [selected, setSelected] = useState<Set<string>>(() => new Set(dataset.missingCandidates?.map((c) => c.id) ?? []));
@@ -72,6 +73,8 @@ export function DataPage({ dataset, rows, onChangeType, onToggle, onToggleRevers
   }, [dataset.missingCandidates]);
 
   const groupTitle = (groupId: string | undefined) => (groupId ? dataset.groups.find((g) => g.id === groupId)?.title ?? groupId : '');
+  const sampleKey = dataset.questions.map((q) => q.id).join('\u0000');
+  const sampleMap = useMemo(() => new Map(dataset.questions.map((q) => [q.id, samples(dataset, q.id)])), [dataset.rawRows, dataset.rows, sampleKey]);
   const mergeQuestions = dataset.questions.filter((q) => mergeSelected.has(q.id));
   const firstMerge = mergeQuestions[0];
   const toggleMerge = (id: string) =>
@@ -348,7 +351,7 @@ export function DataPage({ dataset, rows, onChangeType, onToggle, onToggleRevers
                     </td>
                     <td>
                       <b>{q.rawTitle}</b>
-                      <div className="data-samples">{samples(dataset, q.id).map((v) => <span key={v}>{v}</span>)}</div>
+                      <div className="data-samples">{(sampleMap.get(q.id) ?? []).map((v) => <span key={v}>{v}</span>)}</div>
                     </td>
                     <td>
                       <select
