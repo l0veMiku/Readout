@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { ParseError, SUPPORTED_EXTENSIONS } from '../lib/parse.ts';
+import { ProjectLinks } from './ProjectLinks.tsx';
 
 interface HomeProps {
   onLoad: (file: File) => Promise<void>;
@@ -163,7 +164,10 @@ export function Home({ onLoad, onLoadMany, onDemo, resumeTitle, onResume, snapsh
         <li><b>一键成报告</b></li>
       </ul>
 
-      <footer className="home-foot">本地优先 · 开源 MIT · 默认不在浏览器中保留问卷数据</footer>
+      <footer className="home-foot">
+        <span>本地优先 · 开源 MIT · 默认不在浏览器中保留问卷数据</span>
+        <ProjectLinks />
+      </footer>
     </main>
   );
 }

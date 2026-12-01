@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Brand, Home } from './components/Home.tsx';
+import { ProjectLinks } from './components/ProjectLinks.tsx';
 import { Workspace } from './components/Workspace.tsx';
 import { Report } from './components/Report.tsx';
 import { ComparePage, comparisonFor, isGroupQuestion, pickStillValid } from './components/Compare.tsx';
@@ -667,6 +668,7 @@ export default function App() {
             </>
           )}
           <div className="topbar-actions">
+            <ProjectLinks className="topbar-project-links" />
             <button
               type="button"
               className={`btn ghost retain-toggle${retain ? ' on' : ''}`}

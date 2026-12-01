@@ -5669,3 +5669,46 @@ p.hint {
   font-weight: 600;
   line-height: 1;
 }
+
+/* 顶栏和首页底部的项目链接 */
+.project-links {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.project-link {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 4px;
+  color: var(--ink-3);
+  transition: color 120ms ease, background-color 120ms ease;
+}
+
+.project-link:hover {
+  color: var(--ink);
+  background: var(--surface);
+}
+
+.project-link svg {
+  width: 17px;
+  height: 17px;
+}
+
+.topbar-project-links {
+  margin-right: 4px;
+}
+
+.home-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.home-foot .project-link {
+  color: var(--ink-2);
+}
