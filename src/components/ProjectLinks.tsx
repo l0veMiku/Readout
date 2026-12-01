@@ -12,16 +12,6 @@ function GitHubIcon() {
   );
 }
 
-function HomeIcon() {
-  return (
-    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M3 10.8 12 3l9 7.8" />
-      <path d="M5.5 9.5V21h13V9.5" />
-      <path d="M9.5 21v-6h5v6" />
-    </svg>
-  );
-}
-
 export function ProjectLinks({ className = '' }: { className?: string }) {
   return (
     <div className={`project-links${className ? ` ${className}` : ''}`}>
@@ -29,7 +19,7 @@ export function ProjectLinks({ className = '' }: { className?: string }) {
         <GitHubIcon />
       </a>
       <a className="project-link" href={HOMEPAGE_URL} target="_blank" rel="noreferrer" aria-label="打开个人主页" title="个人主页">
-        <HomeIcon />
+        <img className="project-avatar" src={`${import.meta.env.BASE_URL}homepage-icon.webp`} alt="" aria-hidden="true" />
       </a>
     </div>
   );
